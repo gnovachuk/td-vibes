@@ -1,0 +1,35 @@
+// Wave definitions. Each wave is a list of spawn groups:
+//   (enemy, count, start, interval)
+// where `start` is seconds after the wave begins and `interval` is the
+// spacing between spawns within the group. Edit freely; changes apply on
+// the next launch.
+(
+    // Grace period before wave 1 so the player can build.
+    first_wave_delay: 8.0,
+    // Delay between a wave being cleared and the next one starting.
+    time_between_waves: 6.0,
+    waves: [
+        (groups: [
+            (enemy: Basic, count: 5, start: 0.0, interval: 1.5),
+        ]),
+        (groups: [
+            (enemy: Basic, count: 6, start: 0.0, interval: 1.2),
+            (enemy: Runner, count: 3, start: 5.0, interval: 0.8),
+        ]),
+        (groups: [
+            (enemy: Basic, count: 8, start: 0.0, interval: 1.0),
+            (enemy: Runner, count: 4, start: 4.0, interval: 0.8),
+            (enemy: Brute, count: 1, start: 8.0, interval: 1.0),
+        ]),
+        (groups: [
+            (enemy: Runner, count: 6, start: 0.0, interval: 0.7),
+            (enemy: Basic, count: 4, start: 3.0, interval: 1.0),
+            (enemy: Brute, count: 2, start: 6.0, interval: 3.0),
+        ]),
+        (groups: [
+            (enemy: Basic, count: 10, start: 0.0, interval: 0.8),
+            (enemy: Runner, count: 6, start: 3.0, interval: 0.6),
+            (enemy: Brute, count: 3, start: 8.0, interval: 2.5),
+        ]),
+    ],
+)

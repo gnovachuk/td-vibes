@@ -1,0 +1,49 @@
+// Wave definitions for level 2 — much harder than level 1: shorter grace
+// periods, denser spawns, and heavy Brute pressure from the mid-game on.
+// Each wave is a list of spawn groups:
+//   (enemy, count, start, interval)
+// where `start` is seconds after the wave begins and `interval` is the
+// spacing between spawns within the group. Edit freely; changes apply on
+// the next launch.
+(
+    // Grace period before wave 1 so the player can build.
+    first_wave_delay: 6.0,
+    // Delay between a wave being cleared and the next one starting.
+    time_between_waves: 4.0,
+    waves: [
+        (groups: [
+            (enemy: Basic, count: 8, start: 0.0, interval: 1.0),
+            (enemy: Runner, count: 3, start: 4.0, interval: 0.7),
+        ]),
+        (groups: [
+            (enemy: Runner, count: 8, start: 0.0, interval: 0.6),
+            (enemy: Basic, count: 6, start: 2.0, interval: 0.9),
+            (enemy: Brute, count: 1, start: 6.0, interval: 1.0),
+        ]),
+        (groups: [
+            (enemy: Basic, count: 10, start: 0.0, interval: 0.7),
+            (enemy: Runner, count: 6, start: 3.0, interval: 0.5),
+            (enemy: Brute, count: 2, start: 5.0, interval: 3.0),
+        ]),
+        (groups: [
+            (enemy: Runner, count: 10, start: 0.0, interval: 0.5),
+            (enemy: Brute, count: 3, start: 3.0, interval: 2.5),
+            (enemy: Basic, count: 8, start: 6.0, interval: 0.7),
+        ]),
+        (groups: [
+            (enemy: Brute, count: 4, start: 0.0, interval: 2.0),
+            (enemy: Runner, count: 10, start: 2.0, interval: 0.4),
+            (enemy: Basic, count: 10, start: 5.0, interval: 0.6),
+        ]),
+        (groups: [
+            (enemy: Basic, count: 14, start: 0.0, interval: 0.5),
+            (enemy: Runner, count: 12, start: 2.0, interval: 0.4),
+            (enemy: Brute, count: 5, start: 6.0, interval: 2.0),
+        ]),
+        (groups: [
+            (enemy: Brute, count: 8, start: 0.0, interval: 1.5),
+            (enemy: Runner, count: 14, start: 3.0, interval: 0.35),
+            (enemy: Basic, count: 12, start: 6.0, interval: 0.5),
+        ]),
+    ],
+)
