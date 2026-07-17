@@ -16,16 +16,20 @@ use bevy::shader::ShaderRef;
 use bevy::sprite_render::{Material2d, Material2dPlugin};
 
 use crate::game_state::GameState;
-use crate::grid::{self, GRID_HEIGHT, GRID_WIDTH};
+use crate::grid::{GRID_HEIGHT, GRID_WIDTH};
 use crate::level::{self, Level, LevelEntity, Rng};
 use crate::palette;
 
-/// Chance for each free cell to hold a grass tuft.
-const TUFT_CHANCE: f32 = 0.45;
+/// Tufts to attempt per free cell; placement is continuous, not per-cell,
+/// so this only sets the overall density.
+const TUFTS_PER_FREE_CELL: f32 = 2.6;
+/// Half the footprint of one tuft (blade offsets plus lean), used to keep
+/// whole tufts clear of the path and build spots.
+const TUFT_HALF_EXTENT: f32 = 14.0;
 /// Between grid lines (z 0) and the bush/rock decorations (z 0.5).
 const GRASS_Z: f32 = 0.4;
 
-#[derive(Asset, TypePath, AsBindGroup, Clone)]
+#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
 struct GrassMaterial {
     #[uniform(0)]
     color: LinearRgba,
@@ -76,38 +80,38 @@ fn spawn_grass(
     ));
 }
 
-/// One triangle per blade, several blades per tuft, tufts scattered over
-/// cells not used by the path or build spots. Vertices are in world space;
-/// UV carries (sway phase, bend weight) for the shader.
+/// One triangle per blade, several blades per tuft. Tufts land at free-form
+/// world positions (not snapped to cells) rejection-sampled to stay clear of
+/// the path and build spots, so grass flows around the board and between the
+/// bushes. Vertices are in world space; UV carries (sway phase, bend weight)
+/// for the shader.
 fn build_grass_mesh(def: &level::LevelDef) -> Mesh {
     let occupied = level::occupied_cells(def);
     let mut rng = Rng::from_time();
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut uvs: Vec<[f32; 2]> = Vec::new();
 
-    for x in 0..GRID_WIDTH {
-        for y in 0..GRID_HEIGHT {
-            let cell = IVec2::new(x, y);
-            if occupied.contains(&cell) || rng.next_f32() >= TUFT_CHANCE {
-                continue;
-            }
-            let center = grid::grid_to_world(cell);
-            let blades = rng.range(4.0, 7.0) as u32;
-            for _ in 0..blades {
-                let root = center
-                    + Vec2::new(rng.range(-11.0, 11.0), rng.range(-7.0, 7.0));
-                let half_width = rng.range(1.1, 1.7);
-                let height = rng.range(7.0, 14.0);
-                let lean = rng.range(-2.5, 2.5);
-                let phase = rng.range(0.0, std::f32::consts::TAU);
-                positions.extend([
-                    [root.x - half_width, root.y, 0.0],
-                    [root.x + half_width, root.y, 0.0],
-                    [root.x + lean, root.y + height, 0.0],
-                ]);
-                // Roots have bend weight 0 (pinned), the tip sways at 1.
-                uvs.extend([[phase, 0.0], [phase, 0.0], [phase, 1.0]]);
-            }
+    let free_cells = (GRID_WIDTH * GRID_HEIGHT) as usize - occupied.len();
+    let tufts = (free_cells as f32 * TUFTS_PER_FREE_CELL) as u32;
+    for _ in 0..tufts {
+        let Some(center) = level::sample_free_position(&mut rng, &occupied, TUFT_HALF_EXTENT)
+        else {
+            continue;
+        };
+        let blades = rng.range(3.0, 7.0) as u32;
+        for _ in 0..blades {
+            let root = center + Vec2::new(rng.range(-11.0, 11.0), rng.range(-7.0, 7.0));
+            let half_width = rng.range(1.1, 1.7);
+            let height = rng.range(7.0, 14.0);
+            let lean = rng.range(-2.5, 2.5);
+            let phase = rng.range(0.0, std::f32::consts::TAU);
+            positions.extend([
+                [root.x - half_width, root.y, 0.0],
+                [root.x + half_width, root.y, 0.0],
+                [root.x + lean, root.y + height, 0.0],
+            ]);
+            // Roots have bend weight 0 (pinned), the tip sways at 1.
+            uvs.extend([[phase, 0.0], [phase, 0.0], [phase, 1.0]]);
         }
     }
 

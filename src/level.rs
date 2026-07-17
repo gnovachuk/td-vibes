@@ -187,9 +187,9 @@ fn spawn_level_world(
 
 // --- Decorations -----------------------------------------------------------------
 
-/// Per-cell odds of each decoration; together they keep the board airy.
-const BUSH_CHANCE: f32 = 0.05;
-const ROCK_CHANCE: f32 = 0.03;
+/// How many of each decoration to scatter per level (random within range).
+const BUSH_COUNT: (f32, f32) = (16.0, 24.0);
+const ROCK_COUNT: (f32, f32) = (9.0, 14.0);
 
 /// Decorations sit above the grid lines (z 0) but below path tiles and
 /// build spots (z 1).
@@ -224,26 +224,53 @@ impl Rng {
     }
 }
 
-/// Scatter bushes and rocks over cells not used by the path or build spots.
-/// Layout is re-rolled each time a level world is spawned.
+/// Picks a world position anywhere on the board (not snapped to the grid)
+/// whose footprint stays clear of path and build-spot cells. `half_extent`
+/// is half the width/height of the thing being placed; rejection-sampled,
+/// so it returns `None` if no clear spot was found after a few tries.
+pub(crate) fn sample_free_position(
+    rng: &mut Rng,
+    occupied: &HashSet<IVec2>,
+    half_extent: f32,
+) -> Option<Vec2> {
+    let half_board = Vec2::new(
+        GRID_WIDTH as f32 * TILE / 2.0 - half_extent,
+        GRID_HEIGHT as f32 * TILE / 2.0 - half_extent,
+    );
+    for _ in 0..24 {
+        let pos = Vec2::new(
+            rng.range(-half_board.x, half_board.x),
+            rng.range(-half_board.y, half_board.y),
+        );
+        let clear = [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)]
+            .iter()
+            .all(|&(dx, dy)| {
+                let corner = pos + Vec2::new(dx, dy) * half_extent;
+                !occupied.contains(&grid::world_to_grid(corner))
+            });
+        if clear {
+            return Some(pos);
+        }
+    }
+    None
+}
+
+/// Scatter bushes and rocks at free-form positions clear of the path and
+/// build spots. Layout is re-rolled each time a level world is spawned.
 fn spawn_decorations(commands: &mut Commands, decorations: &DecorationTextures, def: &LevelDef) {
     let occupied = occupied_cells(def);
     let mut rng = Rng::from_time();
 
-    for x in 0..GRID_WIDTH {
-        for y in 0..GRID_HEIGHT {
-            let cell = IVec2::new(x, y);
-            if occupied.contains(&cell) {
-                continue;
-            }
-            let roll = rng.next_f32();
-            let jitter = Vec2::new(rng.range(-8.0, 8.0), rng.range(-8.0, 8.0));
-            let center = grid::grid_to_world(cell) + jitter;
-            if roll < BUSH_CHANCE {
-                spawn_decoration(commands, decorations, Decoration::Bush, palette::BUSH, &mut rng, center, (34.0, 46.0));
-            } else if roll < BUSH_CHANCE + ROCK_CHANCE {
-                spawn_decoration(commands, decorations, Decoration::Rock, palette::ROCK, &mut rng, center, (16.0, 24.0));
-            }
+    let bushes = rng.range(BUSH_COUNT.0, BUSH_COUNT.1) as u32;
+    for _ in 0..bushes {
+        if let Some(pos) = sample_free_position(&mut rng, &occupied, 23.0) {
+            spawn_decoration(commands, decorations, Decoration::Bush, palette::BUSH, &mut rng, pos, (34.0, 46.0));
+        }
+    }
+    let rocks = rng.range(ROCK_COUNT.0, ROCK_COUNT.1) as u32;
+    for _ in 0..rocks {
+        if let Some(pos) = sample_free_position(&mut rng, &occupied, 12.0) {
+            spawn_decoration(commands, decorations, Decoration::Rock, palette::ROCK, &mut rng, pos, (16.0, 24.0));
         }
     }
 }
