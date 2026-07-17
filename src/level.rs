@@ -1,0 +1,271 @@
+//! The level catalog (paths, build spots, wave files) and the level world
+//! spawner, including ambient decorations (bushes, rocks) scattered
+//! over unoccupied cells. The selected level's world is spawned on entering
+//! `Playing` and torn down (via the `LevelEntity` marker) when returning to
+//! the menu.
+
+use std::collections::HashSet;
+
+use bevy::prelude::*;
+
+use crate::game_state::GameState;
+use crate::grid::{self, GRID_HEIGHT, GRID_WIDTH, TILE};
+use crate::palette;
+use crate::textures::{Decoration, DecorationTextures};
+
+pub struct LevelDef {
+    pub name: &'static str,
+    pub tagline: &'static str,
+    /// Grid-cell corners of the enemy path, in walking order.
+    pub waypoints: &'static [IVec2],
+    /// Cells where towers may be placed.
+    pub build_spots: &'static [IVec2],
+    /// Wave configuration file for this level.
+    pub waves_path: &'static str,
+}
+
+pub const LEVELS: &[LevelDef] = &[
+    LevelDef {
+        name: "Meadow Loop",
+        tagline: "A long, winding path. Learn the ropes.",
+        waypoints: &[
+            IVec2::new(0, 8),
+            IVec2::new(5, 8),
+            IVec2::new(5, 3),
+            IVec2::new(12, 3),
+            IVec2::new(12, 10),
+            IVec2::new(18, 10),
+            IVec2::new(18, 6),
+            IVec2::new(23, 6),
+        ],
+        build_spots: &[
+            IVec2::new(2, 7),
+            IVec2::new(7, 4),
+            IVec2::new(10, 2),
+            IVec2::new(11, 8),
+            IVec2::new(13, 6),
+            IVec2::new(15, 9),
+            IVec2::new(19, 8),
+            IVec2::new(20, 5),
+        ],
+        waves_path: "assets/levels/level1.ron",
+    },
+    LevelDef {
+        name: "The Gauntlet",
+        tagline: "A short, direct run and relentless waves.",
+        waypoints: &[
+            IVec2::new(0, 3),
+            IVec2::new(19, 3),
+            IVec2::new(19, 11),
+            IVec2::new(23, 11),
+        ],
+        build_spots: &[
+            IVec2::new(4, 4),
+            IVec2::new(9, 2),
+            IVec2::new(13, 4),
+            IVec2::new(16, 7),
+            IVec2::new(16, 10),
+            IVec2::new(21, 9),
+        ],
+        waves_path: "assets/levels/level2.ron",
+    },
+    LevelDef {
+        name: "Final Stand",
+        tagline: "Barely any road, barely any ground. Good luck.",
+        waypoints: &[
+            IVec2::new(0, 9),
+            IVec2::new(14, 9),
+            IVec2::new(14, 6),
+            IVec2::new(23, 6),
+        ],
+        build_spots: &[
+            IVec2::new(4, 10),
+            IVec2::new(8, 8),
+            IVec2::new(12, 7),
+            IVec2::new(17, 4),
+            IVec2::new(20, 7),
+        ],
+        waves_path: "assets/levels/level3.ron",
+    },
+];
+
+/// The currently selected level, inserted by the level selector.
+#[derive(Resource)]
+pub struct Level {
+    pub def: &'static LevelDef,
+    /// Path waypoints converted to world space, in walking order.
+    pub waypoints: Vec<Vec2>,
+}
+
+impl Level {
+    pub fn new(def: &'static LevelDef) -> Self {
+        Self {
+            def,
+            waypoints: def.waypoints.iter().map(|&c| grid::grid_to_world(c)).collect(),
+        }
+    }
+}
+
+/// Marks entities belonging to the current level's world (board, nexus, HUD);
+/// they are despawned when returning to the menu.
+#[derive(Component)]
+pub struct LevelEntity;
+
+/// A cell where a tower may be built.
+#[derive(Component)]
+pub struct BuildSpot {
+    pub cell: IVec2,
+    pub occupied: bool,
+}
+
+pub struct LevelPlugin;
+
+impl Plugin for LevelPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(OnEnter(GameState::Playing), spawn_level_world);
+    }
+}
+
+/// Cells taken by the path or build spots, i.e. unavailable for decoration.
+pub(crate) fn occupied_cells(def: &LevelDef) -> HashSet<IVec2> {
+    path_cells(def.waypoints)
+        .into_iter()
+        .chain(def.build_spots.iter().copied())
+        .collect()
+}
+
+/// Expand the waypoint corners into every cell the path covers.
+fn path_cells(waypoints: &[IVec2]) -> Vec<IVec2> {
+    let mut cells = vec![waypoints[0]];
+    for pair in waypoints.windows(2) {
+        let (from, to) = (pair[0], pair[1]);
+        let step = (to - from).signum();
+        let mut cell = from;
+        while cell != to {
+            cell += step;
+            cells.push(cell);
+        }
+    }
+    cells
+}
+
+fn spawn_level_world(
+    mut commands: Commands,
+    level: Res<Level>,
+    decorations: Res<DecorationTextures>,
+    existing: Query<(), With<BuildSpot>>,
+) {
+    // Re-entering `Playing` from a restart; the world already exists.
+    if !existing.is_empty() {
+        return;
+    }
+    spawn_decorations(&mut commands, &decorations, level.def);
+    for cell in path_cells(level.def.waypoints) {
+        commands.spawn((
+            LevelEntity,
+            Sprite::from_color(palette::PATH, Vec2::splat(TILE)),
+            Transform::from_translation(grid::grid_to_world(cell).extend(1.0)),
+        ));
+    }
+    for &cell in level.def.build_spots {
+        // A sage square with a background-colored inset creates a subtle outline.
+        commands
+            .spawn((
+                LevelEntity,
+                BuildSpot { cell, occupied: false },
+                Sprite::from_color(palette::BUILD_SPOT, Vec2::splat(TILE - 10.0)),
+                Transform::from_translation(grid::grid_to_world(cell).extend(1.0)),
+            ))
+            .with_children(|parent| {
+                parent.spawn((
+                    Sprite::from_color(palette::BACKGROUND, Vec2::splat(TILE - 14.0)),
+                    Transform::from_xyz(0.0, 0.0, 0.1),
+                ));
+            });
+    }
+}
+
+// --- Decorations -----------------------------------------------------------------
+
+/// Per-cell odds of each decoration; together they keep the board airy.
+const BUSH_CHANCE: f32 = 0.05;
+const ROCK_CHANCE: f32 = 0.03;
+
+/// Decorations sit above the grid lines (z 0) but below path tiles and
+/// build spots (z 1).
+const DECORATION_Z: f32 = 0.5;
+
+/// Tiny xorshift PRNG; enough for scatter without pulling in a rand crate.
+pub(crate) struct Rng(u64);
+
+impl Rng {
+    pub(crate) fn new(seed: u64) -> Self {
+        Self(seed | 1)
+    }
+
+    /// A fresh generator seeded from the wall clock.
+    pub(crate) fn from_time() -> Self {
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.subsec_nanos() as u64)
+            .unwrap_or(0);
+        Self::new(seed)
+    }
+
+    pub(crate) fn next_f32(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u32 << 24) as f32
+    }
+
+    pub(crate) fn range(&mut self, lo: f32, hi: f32) -> f32 {
+        lo + (hi - lo) * self.next_f32()
+    }
+}
+
+/// Scatter bushes and rocks over cells not used by the path or build spots.
+/// Layout is re-rolled each time a level world is spawned.
+fn spawn_decorations(commands: &mut Commands, decorations: &DecorationTextures, def: &LevelDef) {
+    let occupied = occupied_cells(def);
+    let mut rng = Rng::from_time();
+
+    for x in 0..GRID_WIDTH {
+        for y in 0..GRID_HEIGHT {
+            let cell = IVec2::new(x, y);
+            if occupied.contains(&cell) {
+                continue;
+            }
+            let roll = rng.next_f32();
+            let jitter = Vec2::new(rng.range(-8.0, 8.0), rng.range(-8.0, 8.0));
+            let center = grid::grid_to_world(cell) + jitter;
+            if roll < BUSH_CHANCE {
+                spawn_decoration(commands, decorations, Decoration::Bush, palette::BUSH, &mut rng, center, (34.0, 46.0));
+            } else if roll < BUSH_CHANCE + ROCK_CHANCE {
+                spawn_decoration(commands, decorations, Decoration::Rock, palette::ROCK, &mut rng, center, (16.0, 24.0));
+            }
+        }
+    }
+}
+
+/// Spawns one AI-generated silhouette sprite (bush/rock; see
+/// `textures::DecorationTextures`), tinted to an exact palette color, with a
+/// random size in `size_range` and a slight tilt for a hand-placed feel.
+fn spawn_decoration(
+    commands: &mut Commands,
+    decorations: &DecorationTextures,
+    kind: Decoration,
+    color: Color,
+    rng: &mut Rng,
+    center: Vec2,
+    size_range: (f32, f32),
+) {
+    let size = rng.range(size_range.0, size_range.1);
+    let mut transform = Transform::from_translation(center.extend(DECORATION_Z));
+    transform.rotation = Quat::from_rotation_z(rng.range(-0.2, 0.2));
+    commands.spawn((
+        LevelEntity,
+        decorations.sprite(kind, color, size),
+        transform,
+    ));
+}
