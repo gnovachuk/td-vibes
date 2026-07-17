@@ -1,5 +1,5 @@
 //! The level catalog (paths, build spots, wave files) and the level world
-//! spawner, including ambient decorations (trees, grass, rocks) scattered
+//! spawner, including ambient decorations (bushes, rocks) scattered
 //! over unoccupied cells. The selected level's world is spawned on entering
 //! `Playing` and torn down (via the `LevelEntity` marker) when returning to
 //! the menu.
@@ -126,6 +126,14 @@ impl Plugin for LevelPlugin {
     }
 }
 
+/// Cells taken by the path or build spots, i.e. unavailable for decoration.
+pub(crate) fn occupied_cells(def: &LevelDef) -> HashSet<IVec2> {
+    path_cells(def.waypoints)
+        .into_iter()
+        .chain(def.build_spots.iter().copied())
+        .collect()
+}
+
 /// Expand the waypoint corners into every cell the path covers.
 fn path_cells(waypoints: &[IVec2]) -> Vec<IVec2> {
     let mut cells = vec![waypoints[0]];
@@ -180,8 +188,7 @@ fn spawn_level_world(
 // --- Decorations -----------------------------------------------------------------
 
 /// Per-cell odds of each decoration; together they keep the board airy.
-const TREE_CHANCE: f32 = 0.04;
-const GRASS_CHANCE: f32 = 0.05;
+const BUSH_CHANCE: f32 = 0.05;
 const ROCK_CHANCE: f32 = 0.03;
 
 /// Decorations sit above the grid lines (z 0) but below path tiles and
@@ -189,37 +196,39 @@ const ROCK_CHANCE: f32 = 0.03;
 const DECORATION_Z: f32 = 0.5;
 
 /// Tiny xorshift PRNG; enough for scatter without pulling in a rand crate.
-struct Rng(u64);
+pub(crate) struct Rng(u64);
 
 impl Rng {
-    fn new(seed: u64) -> Self {
+    pub(crate) fn new(seed: u64) -> Self {
         Self(seed | 1)
     }
 
-    fn next_f32(&mut self) -> f32 {
+    /// A fresh generator seeded from the wall clock.
+    pub(crate) fn from_time() -> Self {
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.subsec_nanos() as u64)
+            .unwrap_or(0);
+        Self::new(seed)
+    }
+
+    pub(crate) fn next_f32(&mut self) -> f32 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 40) as f32 / (1u32 << 24) as f32
     }
 
-    fn range(&mut self, lo: f32, hi: f32) -> f32 {
+    pub(crate) fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + (hi - lo) * self.next_f32()
     }
 }
 
-/// Scatter trees, grass tufts, and rocks over cells not used by the path or
-/// build spots. Layout is re-rolled each time a level world is spawned.
+/// Scatter bushes and rocks over cells not used by the path or build spots.
+/// Layout is re-rolled each time a level world is spawned.
 fn spawn_decorations(commands: &mut Commands, decorations: &DecorationTextures, def: &LevelDef) {
-    let occupied: HashSet<IVec2> = path_cells(def.waypoints)
-        .into_iter()
-        .chain(def.build_spots.iter().copied())
-        .collect();
-    let seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.subsec_nanos() as u64)
-        .unwrap_or(0);
-    let mut rng = Rng::new(seed);
+    let occupied = occupied_cells(def);
+    let mut rng = Rng::from_time();
 
     for x in 0..GRID_WIDTH {
         for y in 0..GRID_HEIGHT {
@@ -230,18 +239,16 @@ fn spawn_decorations(commands: &mut Commands, decorations: &DecorationTextures, 
             let roll = rng.next_f32();
             let jitter = Vec2::new(rng.range(-8.0, 8.0), rng.range(-8.0, 8.0));
             let center = grid::grid_to_world(cell) + jitter;
-            if roll < TREE_CHANCE {
-                spawn_decoration(commands, decorations, Decoration::Tree, palette::TREE, &mut rng, center, (26.0, 36.0));
-            } else if roll < TREE_CHANCE + GRASS_CHANCE {
-                spawn_decoration(commands, decorations, Decoration::Grass, palette::GRASS, &mut rng, center, (22.0, 30.0));
-            } else if roll < TREE_CHANCE + GRASS_CHANCE + ROCK_CHANCE {
+            if roll < BUSH_CHANCE {
+                spawn_decoration(commands, decorations, Decoration::Bush, palette::BUSH, &mut rng, center, (34.0, 46.0));
+            } else if roll < BUSH_CHANCE + ROCK_CHANCE {
                 spawn_decoration(commands, decorations, Decoration::Rock, palette::ROCK, &mut rng, center, (16.0, 24.0));
             }
         }
     }
 }
 
-/// Spawns one AI-generated silhouette sprite (tree/grass/rock; see
+/// Spawns one AI-generated silhouette sprite (bush/rock; see
 /// `textures::DecorationTextures`), tinted to an exact palette color, with a
 /// random size in `size_range` and a slight tilt for a hand-placed feel.
 fn spawn_decoration(

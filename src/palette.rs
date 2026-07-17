@@ -14,6 +14,6 @@ pub const MONEY: Color = Color::srgb(0.702, 0.604, 0.400); // #B39A66
 pub const PANEL: Color = Color::srgb(0.925, 0.910, 0.871); // #ECE8DE
 pub const BUTTON_HOVER: Color = Color::srgb(0.369, 0.541, 0.502); // #5E8A80
 pub const NEXUS: Color = Color::srgb(0.545, 0.584, 0.647); // #8B95A5
-pub const TREE: Color = Color::srgb(0.655, 0.725, 0.627); // #A7B9A0
+pub const BUSH: Color = Color::srgb(0.655, 0.725, 0.627); // #A7B9A0
 pub const GRASS: Color = Color::srgb(0.835, 0.863, 0.776); // #D5DCC6
 pub const ROCK: Color = Color::srgb(0.812, 0.788, 0.737); // #CFC9BC

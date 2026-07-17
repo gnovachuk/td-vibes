@@ -18,9 +18,8 @@ OUT_DIR = SCRIPTS_DIR.parent / "assets" / "decorations"
 OUTPUT_SIZE = 160  # Downscale generated 1024px icons; sprites render at ~10-30px.
 
 SOURCES = {
-    "mask_tree_raw.png": "tree.png",
     "mask_rock_raw.png": "rock.png",
-    "mask_grass_raw.png": "grass.png",
+    "mask_bush_raw.png": "bush.png",
 }
 
 

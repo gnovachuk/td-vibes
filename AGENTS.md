@@ -28,7 +28,7 @@ Calm, flat, and muted-pastel — desaturated and easy on the eyes, not playful o
 | UI panel | Slightly darker off-white | `#ECE8DE` |
 | Button hover | Darkened slate teal | `#5E8A80` |
 | Nexus | Muted dusty blue | `#8B95A5` |
-| Tree (decoration) | Muted sage green | `#A7B9A0` |
+| Bush (decoration) | Muted sage green | `#A7B9A0` |
 | Grass (decoration) | Pale moss | `#D5DCC6` |
 | Rock (decoration) | Soft warm stone | `#CFC9BC` |
 

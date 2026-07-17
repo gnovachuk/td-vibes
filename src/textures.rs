@@ -28,8 +28,7 @@ impl CircleTexture {
 /// Which ambient decoration silhouette to use.
 #[derive(Clone, Copy)]
 pub enum Decoration {
-    Tree,
-    Grass,
+    Bush,
     Rock,
 }
 
@@ -39,16 +38,14 @@ pub enum Decoration {
 /// baked-in shading, just like `CircleTexture`.
 #[derive(Resource)]
 pub struct DecorationTextures {
-    tree: Handle<Image>,
-    grass: Handle<Image>,
+    bush: Handle<Image>,
     rock: Handle<Image>,
 }
 
 impl DecorationTextures {
     pub fn sprite(&self, decoration: Decoration, color: Color, size: f32) -> Sprite {
         let image = match decoration {
-            Decoration::Tree => self.tree.clone(),
-            Decoration::Grass => self.grass.clone(),
+            Decoration::Bush => self.bush.clone(),
             Decoration::Rock => self.rock.clone(),
         };
         Sprite {
@@ -75,8 +72,7 @@ fn create_textures(
 ) {
     commands.insert_resource(CircleTexture(images.add(circle_image())));
     commands.insert_resource(DecorationTextures {
-        tree: assets.load("decorations/tree.png"),
-        grass: assets.load("decorations/grass.png"),
+        bush: assets.load("decorations/bush.png"),
         rock: assets.load("decorations/rock.png"),
     });
 }

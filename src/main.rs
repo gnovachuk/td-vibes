@@ -5,6 +5,7 @@ mod cursor;
 mod economy;
 mod enemy;
 mod game_state;
+mod grass;
 mod grid;
 mod level;
 mod menu;
@@ -36,6 +37,7 @@ fn main() {
             game_state::GameStatePlugin,
             grid::GridPlugin,
             level::LevelPlugin,
+            grass::GrassPlugin,
             economy::EconomyPlugin,
             tower::TowerPlugin,
             enemy::EnemyPlugin,
