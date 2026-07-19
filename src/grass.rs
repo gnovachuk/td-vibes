@@ -30,9 +30,9 @@ const TUFT_HALF_EXTENT: f32 = 14.0;
 const GRASS_Z: f32 = 0.4;
 
 #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
-struct GrassMaterial {
+pub(crate) struct GrassMaterial {
     #[uniform(0)]
-    color: LinearRgba,
+    pub(crate) color: LinearRgba,
 }
 
 impl Material2d for GrassMaterial {
@@ -74,7 +74,7 @@ fn spawn_grass(
         LevelEntity,
         Mesh2d(meshes.add(build_grass_mesh(level.def))),
         MeshMaterial2d(materials.add(GrassMaterial {
-            color: palette::GRASS.into(),
+            color: palette::grass().into(),
         })),
         Transform::from_xyz(0.0, 0.0, GRASS_Z),
     ));
@@ -102,7 +102,7 @@ fn build_grass_mesh(def: &level::LevelDef) -> Mesh {
         for _ in 0..blades {
             let root = center + Vec2::new(rng.range(-11.0, 11.0), rng.range(-7.0, 7.0));
             let half_width = rng.range(1.1, 1.7);
-            let height = rng.range(7.0, 14.0);
+            let height = rng.range(14.0, 28.0);
             let lean = rng.range(-2.5, 2.5);
             let phase = rng.range(0.0, std::f32::consts::TAU);
             positions.extend([

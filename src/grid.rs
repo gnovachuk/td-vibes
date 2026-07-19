@@ -43,13 +43,13 @@ fn spawn_grid_lines(mut commands: Commands) {
 
     for x in 0..=GRID_WIDTH {
         commands.spawn((
-            Sprite::from_color(palette::GRID_LINE, Vec2::new(LINE_THICKNESS, height)),
+            Sprite::from_color(palette::grid_line(), Vec2::new(LINE_THICKNESS, height)),
             Transform::from_xyz(origin.x + x as f32 * TILE, 0.0, 0.0),
         ));
     }
     for y in 0..=GRID_HEIGHT {
         commands.spawn((
-            Sprite::from_color(palette::GRID_LINE, Vec2::new(width, LINE_THICKNESS)),
+            Sprite::from_color(palette::grid_line(), Vec2::new(width, LINE_THICKNESS)),
             Transform::from_xyz(0.0, origin.y + y as f32 * TILE, 0.0),
         ));
     }

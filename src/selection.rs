@@ -1,6 +1,7 @@
 //! Click-selection of towers and empty build spots.
 
 use bevy::prelude::*;
+use bevy::window::PrimaryWindow;
 
 use crate::cursor::CursorWorldPos;
 use crate::game_state::GameState;
@@ -8,6 +9,7 @@ use crate::grid;
 use crate::level::BuildSpot;
 use crate::radial_menu::{RadialOption, OPTION_RADIUS};
 use crate::tower::Tower;
+use crate::ui::Panel;
 
 #[derive(Resource, Default, Clone, Copy, PartialEq)]
 pub enum Selection {
@@ -31,7 +33,9 @@ impl Plugin for SelectionPlugin {
 fn select_on_click(
     mouse: Res<ButtonInput<MouseButton>>,
     cursor: Res<CursorWorldPos>,
+    window: Query<&Window, With<PrimaryWindow>>,
     ui_nodes: Query<&Interaction>,
+    panels: Query<(&ComputedNode, &UiGlobalTransform), With<Panel>>,
     menu_options: Query<(&GlobalTransform, &Transform), With<RadialOption>>,
     towers: Query<(Entity, &Tower)>,
     spots: Query<(Entity, &BuildSpot)>,
@@ -43,6 +47,17 @@ fn select_on_click(
     let Some(world_pos) = cursor.0 else { return };
     // Clicks on UI (panels, buttons) must not change the world selection.
     if ui_nodes.iter().any(|i| *i != Interaction::None) {
+        return;
+    }
+    // The upgrade panel is rebuilt whenever money changes, and a freshly
+    // spawned node's `Interaction` stays `None` until the next focus pass —
+    // so the check above can miss it and a rapid upgrade click would fall
+    // through and clear the selection. Testing the panel's rectangle
+    // directly keeps clicks over it from ever closing it.
+    let cursor_px = window.single().ok().and_then(|w| w.physical_cursor_position());
+    if let Some(point) = cursor_px
+        && panels.iter().any(|(node, transform)| node.contains_point(*transform, point))
+    {
         return;
     }
     // Clicks on radial menu options are handled by the menu itself.
@@ -63,5 +78,10 @@ fn select_on_click(
         .find(|(_, spot)| spot.cell == cell && !spot.occupied)
         .map(|(entity, _)| Selection::BuildSpot(entity));
 
+    // Clicking the already-selected tower toggles its panel closed.
+    if clicked_tower.is_some() && clicked_tower == Some(*selection) {
+        *selection = Selection::None;
+        return;
+    }
     *selection = clicked_tower.or(clicked_spot).unwrap_or(Selection::None);
 }

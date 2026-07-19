@@ -6,8 +6,10 @@ use bevy::prelude::*;
 use crate::game_state::GameState;
 use crate::level::{Level, LevelEntity};
 use crate::palette;
+use crate::skills::Skills;
+use crate::textures::CircleTexture;
 
-pub const NEXUS_HP: i32 = 20;
+pub const NEXUS_HP: i32 = 8;
 
 const NEXUS_SIZE: f32 = 38.0;
 const HEALTH_BAR_WIDTH: f32 = 44.0;
@@ -38,26 +40,52 @@ impl Plugin for NexusPlugin {
     }
 }
 
-fn spawn_nexus(mut commands: Commands, level: Res<Level>, existing: Query<(), With<Nexus>>) {
+fn spawn_nexus(
+    mut commands: Commands,
+    level: Res<Level>,
+    circle: Res<CircleTexture>,
+    skills: Res<Skills>,
+    existing: Query<(), With<Nexus>>,
+) {
     // Re-entering `Playing` from a restart; the nexus already exists.
     if !existing.is_empty() {
         return;
     }
+    let hp = NEXUS_HP + skills.nexus_bonus_hp();
     let pos = *level.waypoints.last().expect("level has waypoints");
     commands
         .spawn((
             LevelEntity,
-            Nexus {
-                hp: NEXUS_HP,
-                max_hp: NEXUS_HP,
-            },
-            Sprite::from_color(palette::NEXUS, Vec2::splat(NEXUS_SIZE)),
+            Nexus { hp, max_hp: hp },
+            Sprite::from_color(palette::nexus(), Vec2::splat(NEXUS_SIZE)),
             Transform::from_translation(pos.extend(3.0)),
         ))
         .with_children(|parent| {
+            // Flat shrine detailing: shaded base, pale inner diamond
+            // (crystal), and a dark core with a light glint.
             parent.spawn((
                 Sprite::from_color(
-                    palette::GRID_LINE,
+                    palette::nexus_dark(),
+                    Vec2::new(NEXUS_SIZE, NEXUS_SIZE * 0.24),
+                ),
+                Transform::from_xyz(0.0, -NEXUS_SIZE * 0.38, 0.01),
+            ));
+            parent.spawn((
+                Sprite::from_color(palette::nexus_light(), Vec2::splat(NEXUS_SIZE * 0.55)),
+                Transform::from_xyz(0.0, 0.0, 0.02)
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+            ));
+            parent.spawn((
+                circle.sprite(palette::nexus_dark(), NEXUS_SIZE * 0.16),
+                Transform::from_xyz(0.0, 0.0, 0.03),
+            ));
+            parent.spawn((
+                circle.sprite(palette::nexus_light(), NEXUS_SIZE * 0.06),
+                Transform::from_xyz(-NEXUS_SIZE * 0.045, NEXUS_SIZE * 0.045, 0.04),
+            ));
+            parent.spawn((
+                Sprite::from_color(
+                    palette::grid_line(),
                     Vec2::new(HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT),
                 ),
                 Transform::from_xyz(0.0, HEALTH_BAR_OFFSET, 0.1),
@@ -65,7 +93,7 @@ fn spawn_nexus(mut commands: Commands, level: Res<Level>, existing: Query<(), Wi
             parent.spawn((
                 NexusBarFill,
                 Sprite::from_color(
-                    palette::BUILD_SPOT,
+                    palette::build_spot(),
                     Vec2::new(HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT),
                 ),
                 Transform::from_xyz(0.0, HEALTH_BAR_OFFSET, 0.2),

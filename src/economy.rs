@@ -41,7 +41,7 @@ fn spawn_money_counter(
             font_size: FontSize::Px(28.0),
             ..default()
         },
-        TextColor(palette::MONEY),
+        TextColor(palette::money()),
         Node {
             position_type: PositionType::Absolute,
             top: Val::Px(16.0),

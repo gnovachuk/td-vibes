@@ -20,9 +20,59 @@ pub struct LevelDef {
     pub waypoints: &'static [IVec2],
     /// Cells where towers may be placed.
     pub build_spots: &'static [IVec2],
+    /// Hand-placed visual features unique to this level. Purely cosmetic:
+    /// declared as data here so levels can be dressed up without new spawn
+    /// code per level.
+    pub scenery: &'static [Scenery],
     /// Wave configuration file for this level.
     pub waves_path: &'static str,
+    /// Final-wave boss HP. Tuned to be just barely killable with perfect play
+    /// (see boss-tuning notes below).
+    pub boss_hp: i32,
+    /// Final-wave boss walk speed in world units per second.
+    pub boss_speed: f32,
 }
+
+/// A purely cosmetic feature on a level's board. Levels declare scenery as
+/// data (like waypoints), so dressing up a level never needs new spawn code.
+pub enum Scenery {
+    /// A one-cell-wide river. Corners work like path waypoints; rendered
+    /// with an animated shader in `water.rs`, beneath the path, so crossings
+    /// read as bridges.
+    River(&'static [IVec2]),
+}
+
+// Boss tuning (barely possible with perfect play)
+// -----------------------------------------------
+// Money after clearing all normal waves, collecting every coin ($5 each), and
+// rushing every wave at the start for the max $40 bonus:
+//   L1: $100 start + $1470 kills + $200 rush = $1770
+//   L2: $100 + $4025 + $280 = $4405
+//   L3: $100 + $7685 + $360 = $8145
+// Optimal single-target end board (fill every build spot with Basics, then
+// greedily buy the upgrade with the best DPS-per-dollar — damage/fire-rate
+// first). Maxed Basic = 4 dmg / 0.4096s ≈ 9.77 DPS for $535:
+//   L1 (8 spots, money-capped): ~42.3 total DPS
+//   L2 (6 spots, all maxed):    ~58.6 total DPS
+//   L3 (5 spots, all maxed):    ~48.8 total DPS  (leftover cash can't buy spots)
+// Path length (TILE=48): L1=1872, L2=1488, L3=1248.
+// Transit time = path / boss_speed. Effective damage ≈
+//   total_dps × transit × coverage × 0.85 shot efficiency
+// Coverage is the fraction of the path towers can actually shoot (winding /
+// short maps + finite range); 0.85 folds in projectile flight lag.
+// The original tuning took ~93% of that theoretical maximum, but playtesting
+// (maxed towers in every slot, multiple layouts) showed the coverage and
+// efficiency terms were far too optimistic. Halved HP still left the boss at
+// ~25% when it reached the nexus, so real boards deliver only ~35% of the
+// modeled damage. Current values are ~70% of what the halved bosses took:
+//   L1: model ≈ 1400 → halved 700 → 500 HP
+//   L2: model ≈ 1500 → halved 750 → 525 HP
+//   L3: model ≈ 1350 → halved 675 → 475 HP
+// L3's HP is slightly below L2's because five spots and a short path cap the
+// damage window; the slower speed keeps the fight long, but placement has to
+// be near-perfect for towers to keep coverage that high.
+// A boss that reaches the nexus destroys it outright regardless of remaining
+// nexus health (see `follow_path` in enemy.rs).
 
 pub const LEVELS: &[LevelDef] = &[
     LevelDef {
@@ -48,7 +98,17 @@ pub const LEVELS: &[LevelDef] = &[
             IVec2::new(19, 8),
             IVec2::new(20, 5),
         ],
+        // A river winding down the middle pocket of the loop, slipping under
+        // the path once so the crossing reads as a bridge.
+        scenery: &[Scenery::River(&[
+            IVec2::new(8, 13),
+            IVec2::new(8, 7),
+            IVec2::new(9, 7),
+            IVec2::new(9, 0),
+        ])],
         waves_path: "assets/levels/level1.ron",
+        boss_hp: 500,
+        boss_speed: 36.0,
     },
     LevelDef {
         name: "The Gauntlet",
@@ -67,7 +127,10 @@ pub const LEVELS: &[LevelDef] = &[
             IVec2::new(16, 10),
             IVec2::new(21, 9),
         ],
+        scenery: &[],
         waves_path: "assets/levels/level2.ron",
+        boss_hp: 525,
+        boss_speed: 34.0,
     },
     LevelDef {
         name: "Final Stand",
@@ -85,21 +148,28 @@ pub const LEVELS: &[LevelDef] = &[
             IVec2::new(17, 4),
             IVec2::new(20, 7),
         ],
+        scenery: &[],
         waves_path: "assets/levels/level3.ron",
+        boss_hp: 475,
+        boss_speed: 28.0,
     },
 ];
 
 /// The currently selected level, inserted by the level selector.
 #[derive(Resource)]
 pub struct Level {
+    /// Index into [`LEVELS`], used to record completion in `Progress`.
+    pub index: usize,
     pub def: &'static LevelDef,
     /// Path waypoints converted to world space, in walking order.
     pub waypoints: Vec<Vec2>,
 }
 
 impl Level {
-    pub fn new(def: &'static LevelDef) -> Self {
+    pub fn new(index: usize) -> Self {
+        let def = &LEVELS[index];
         Self {
+            index,
             def,
             waypoints: def.waypoints.iter().map(|&c| grid::grid_to_world(c)).collect(),
         }
@@ -126,16 +196,22 @@ impl Plugin for LevelPlugin {
     }
 }
 
-/// Cells taken by the path or build spots, i.e. unavailable for decoration.
+/// Cells taken by the path, build spots, or scenery — unavailable for
+/// scattered decorations.
 pub(crate) fn occupied_cells(def: &LevelDef) -> HashSet<IVec2> {
-    path_cells(def.waypoints)
+    let mut cells: HashSet<IVec2> = path_cells(def.waypoints)
         .into_iter()
         .chain(def.build_spots.iter().copied())
-        .collect()
+        .collect();
+    for feature in def.scenery {
+        let Scenery::River(corners) = feature;
+        cells.extend(path_cells(corners));
+    }
+    cells
 }
 
 /// Expand the waypoint corners into every cell the path covers.
-fn path_cells(waypoints: &[IVec2]) -> Vec<IVec2> {
+pub(crate) fn path_cells(waypoints: &[IVec2]) -> Vec<IVec2> {
     let mut cells = vec![waypoints[0]];
     for pair in waypoints.windows(2) {
         let (from, to) = (pair[0], pair[1]);
@@ -163,7 +239,7 @@ fn spawn_level_world(
     for cell in path_cells(level.def.waypoints) {
         commands.spawn((
             LevelEntity,
-            Sprite::from_color(palette::PATH, Vec2::splat(TILE)),
+            Sprite::from_color(palette::path(), Vec2::splat(TILE)),
             Transform::from_translation(grid::grid_to_world(cell).extend(1.0)),
         ));
     }
@@ -173,12 +249,12 @@ fn spawn_level_world(
             .spawn((
                 LevelEntity,
                 BuildSpot { cell, occupied: false },
-                Sprite::from_color(palette::BUILD_SPOT, Vec2::splat(TILE - 10.0)),
+                Sprite::from_color(palette::build_spot(), Vec2::splat(TILE - 10.0)),
                 Transform::from_translation(grid::grid_to_world(cell).extend(1.0)),
             ))
             .with_children(|parent| {
                 parent.spawn((
-                    Sprite::from_color(palette::BACKGROUND, Vec2::splat(TILE - 14.0)),
+                    Sprite::from_color(palette::background(), Vec2::splat(TILE - 14.0)),
                     Transform::from_xyz(0.0, 0.0, 0.1),
                 ));
             });
@@ -264,13 +340,13 @@ fn spawn_decorations(commands: &mut Commands, decorations: &DecorationTextures, 
     let bushes = rng.range(BUSH_COUNT.0, BUSH_COUNT.1) as u32;
     for _ in 0..bushes {
         if let Some(pos) = sample_free_position(&mut rng, &occupied, 23.0) {
-            spawn_decoration(commands, decorations, Decoration::Bush, palette::BUSH, &mut rng, pos, (34.0, 46.0));
+            spawn_decoration(commands, decorations, Decoration::Bush, palette::bush(), &mut rng, pos, (34.0, 46.0));
         }
     }
     let rocks = rng.range(ROCK_COUNT.0, ROCK_COUNT.1) as u32;
     for _ in 0..rocks {
         if let Some(pos) = sample_free_position(&mut rng, &occupied, 12.0) {
-            spawn_decoration(commands, decorations, Decoration::Rock, palette::ROCK, &mut rng, pos, (16.0, 24.0));
+            spawn_decoration(commands, decorations, Decoration::Rock, palette::rock(), &mut rng, pos, (16.0, 24.0));
         }
     }
 }

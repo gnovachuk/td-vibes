@@ -16,7 +16,7 @@ struct GrassMaterial {
 @group(2) @binding(0) var<uniform> material: GrassMaterial;
 
 // Keep the sway gentle: a couple of pixels, slow, or it fights the calm feel.
-const SWAY_AMPLITUDE: f32 = 2.4;
+const SWAY_AMPLITUDE: f32 = 5.4;
 const SWAY_SPEED: f32 = 1.3;
 
 struct Vertex {

@@ -9,13 +9,20 @@ use crate::economy::Money;
 use crate::enemy::{self, Dying, Enemy, EnemyKind};
 use crate::game_state::GameState;
 use crate::level::{Level, LevelEntity};
+use crate::nexus::Nexus;
 use crate::palette;
+use crate::progress::Progress;
+use crate::skills::{self, LastAward, Skills};
+use crate::textures::CircleTexture;
+use crate::theme;
 
 /// Enemy speed multiplier while a rush is active.
 const RUSH_SPEED_MULTIPLIER: f32 = 2.0;
 /// Coin bonus for rushing at the very start of a wave; it scales down with
 /// how much of the wave is already dealt with.
 const RUSH_BONUS_MAX: u32 = 40;
+/// Breather between the boss dying and the victory screen appearing.
+const VICTORY_DELAY: f32 = 2.5;
 
 // --- Configuration -----------------------------------------------------------
 
@@ -46,8 +53,18 @@ pub struct SpawnGroup {
 pub fn load_config(path: &str) -> WaveConfig {
     let text = std::fs::read_to_string(path)
         .unwrap_or_else(|e| panic!("failed to read required wave config {path}: {e}"));
-    ron::from_str(&text)
-        .unwrap_or_else(|e| panic!("failed to parse wave config {path}: {e}"))
+    let mut config: WaveConfig = ron::from_str(&text)
+        .unwrap_or_else(|e| panic!("failed to parse wave config {path}: {e}"));
+    // Every level ends with a single boss. HP/speed come from LevelDef.
+    config.waves.push(Wave {
+        groups: vec![SpawnGroup {
+            enemy: EnemyKind::Boss,
+            count: 1,
+            start: 0.0,
+            interval: 1.0,
+        }],
+    });
+    config
 }
 
 // --- State -------------------------------------------------------------------
@@ -58,6 +75,9 @@ pub enum WavePhase {
     Countdown(Timer),
     /// The wave at `wave_index` is spawning or being fought.
     Active,
+    /// The boss is dead and the level is won; a short breather before the
+    /// victory screen appears.
+    Cleared(Timer),
 }
 
 #[derive(Resource)]
@@ -96,13 +116,14 @@ impl WaveState {
     }
 
     /// Coin bonus for rushing now, proportional to how much of the wave
-    /// (pending spawns plus enemies still alive) is left.
-    pub fn rush_bonus(&self, living: usize) -> u32 {
+    /// (pending spawns plus enemies still alive) is left. `mult` is the
+    /// skill-tree rush multiplier.
+    pub fn rush_bonus(&self, living: usize, mult: f32) -> u32 {
         if self.total_spawns == 0 {
             return 0;
         }
         let remaining = (self.pending.len() + living) as f32 / self.total_spawns as f32;
-        (RUSH_BONUS_MAX as f32 * remaining.clamp(0.0, 1.0)).round() as u32
+        (RUSH_BONUS_MAX as f32 * mult * remaining.clamp(0.0, 1.0)).round() as u32
     }
 }
 
@@ -139,13 +160,18 @@ impl Plugin for WavesPlugin {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_waves(
     mut commands: Commands,
     time: Res<Time>,
     config: Res<WaveConfig>,
     level: Res<Level>,
+    circle: Res<CircleTexture>,
     mut state: ResMut<WaveState>,
+    mut progress: ResMut<Progress>,
+    mut skills: ResMut<Skills>,
     living: Query<(), Or<(With<Enemy>, With<Dying>)>>,
+    nexus: Query<&Nexus>,
     mut next_state: ResMut<NextState<GameState>>,
 ) {
     match &mut state.phase {
@@ -160,18 +186,33 @@ fn run_waves(
         }
         WavePhase::Active => {
             state.elapsed += time.delta_secs();
+            // Spawns are deferred commands — they won't appear in `living`
+            // until the next frame. If we treat "pending empty + living empty"
+            // as cleared on the same frame we spawn (e.g. the single boss),
+            // we'd skip straight to victory.
+            let mut spawned_now = false;
             while state
                 .pending
                 .last()
                 .is_some_and(|&(at, _)| at <= state.elapsed)
             {
                 let (_, kind) = state.pending.pop().unwrap();
-                enemy::spawn_enemy(&mut commands, &level, kind);
+                enemy::spawn_enemy(&mut commands, &circle, &level, kind);
+                spawned_now = true;
             }
-            let cleared = state.pending.is_empty() && living.is_empty();
+            // A dead nexus is never a victory: when the boss reaches it, the
+            // boss despawns and the field empties on the same frame, which
+            // would otherwise read as "final wave cleared". Defeat is
+            // handled by `check_defeat`.
+            if nexus.iter().any(|n| n.hp <= 0) {
+                return;
+            }
+            let cleared = !spawned_now && state.pending.is_empty() && living.is_empty();
             if cleared {
                 if state.wave_index + 1 >= config.waves.len() {
-                    next_state.set(GameState::Victory);
+                    // Let the boss's death land before the victory screen.
+                    state.phase =
+                        WavePhase::Cleared(Timer::from_seconds(VICTORY_DELAY, TimerMode::Once));
                 } else {
                     state.wave_index += 1;
                     state.rush = false;
@@ -182,6 +223,21 @@ fn run_waves(
                 }
             }
         }
+        WavePhase::Cleared(timer) => {
+            if timer.tick(time.delta()).is_finished() {
+                // First clears pay full skill points; replays a trickle.
+                let first = !progress.completed.get(level.index).copied().unwrap_or(false);
+                let award = if first {
+                    skills::FIRST_CLEAR_POINTS
+                } else {
+                    skills::REPLAY_POINTS
+                };
+                skills.points += award;
+                commands.insert_resource(LastAward(award));
+                progress.mark_completed(level.index);
+                next_state.set(GameState::Victory);
+            }
+        }
     }
 }
 
@@ -189,6 +245,7 @@ fn run_waves(
 /// speed in exchange for a coin bonus.
 fn handle_space(
     keys: Res<ButtonInput<KeyCode>>,
+    skills: Res<Skills>,
     mut state: ResMut<WaveState>,
     mut money: ResMut<Money>,
     living: Query<(), With<Enemy>>,
@@ -201,10 +258,10 @@ fn handle_space(
         timer.set_elapsed(duration);
         return;
     }
-    if state.rush {
+    if !matches!(state.phase, WavePhase::Active) || state.rush {
         return;
     }
-    let bonus = state.rush_bonus(living.iter().count());
+    let bonus = state.rush_bonus(living.iter().count(), skills.rush_bonus_mult());
     state.rush = true;
     money.0 += bonus;
 }
@@ -241,7 +298,7 @@ fn spawn_wave_hud(mut commands: Commands, existing: Query<(), With<WaveHudText>>
                     font_size: FontSize::Px(28.0),
                     ..default()
                 },
-                TextColor(palette::UI_TEXT),
+                TextColor(palette::ui_text()),
             ))
             .with_children(|text| {
                 text.spawn((
@@ -251,7 +308,7 @@ fn spawn_wave_hud(mut commands: Commands, existing: Query<(), With<WaveHudText>>
                         font_size: FontSize::Px(28.0),
                         ..default()
                     },
-                    TextColor(palette::MONEY),
+                    TextColor(palette::money()),
                 ));
             });
         });
@@ -268,10 +325,16 @@ fn update_wave_hud(
             "Next wave in ".to_string(),
             format!("{}s", timer.remaining_secs().ceil() as u32),
         ),
-        WavePhase::Active => (
-            "Wave ".to_string(),
-            format!("{}/{}", state.wave_index + 1, config.waves.len()),
-        ),
+        WavePhase::Active => {
+            let n = state.wave_index + 1;
+            let total = config.waves.len();
+            if n == total {
+                ("BOSS ".to_string(), format!("{n}/{total}"))
+            } else {
+                ("Wave ".to_string(), format!("{n}/{total}"))
+            }
+        }
+        WavePhase::Cleared(_) => ("Level cleared".to_string(), String::new()),
     };
     // Only write on change to avoid relayout every frame.
     for mut text in &mut label {
@@ -320,7 +383,11 @@ fn spawn_space_hint(
         ))
         .with_children(|hint| {
             hint.spawn((
-                ImageNode::new(assets.load("ui/spacebar.png")),
+                ImageNode {
+                    // Darkened in dark mode so the caption stays readable.
+                    color: theme::image_tint(),
+                    ..ImageNode::new(assets.load("ui/spacebar.png"))
+                },
                 Node {
                     width: Val::Px(SPACE_ICON_SIZE),
                     height: Val::Px(SPACE_ICON_SIZE),
@@ -336,7 +403,7 @@ fn spawn_space_hint(
                         font_size: FontSize::Px(15.0),
                         ..default()
                     },
-                    TextColor(palette::UI_TEXT),
+                    TextColor(palette::ui_text()),
                 ));
             });
             hint.spawn((
@@ -351,13 +418,14 @@ fn spawn_space_hint(
                     font_size: FontSize::Px(13.0),
                     ..default()
                 },
-                TextColor(palette::UI_TEXT.with_alpha(0.6)),
+                TextColor(palette::ui_text().with_alpha(0.6)),
             ));
         });
 }
 
 fn update_space_hint(
     state: Res<WaveState>,
+    skills: Res<Skills>,
     living: Query<(), With<Enemy>>,
     mut roots: Query<&mut Visibility, With<SpaceHint>>,
     mut captions: Query<&mut Text, With<SpaceHintCaption>>,
@@ -366,10 +434,10 @@ fn update_space_hint(
         WavePhase::Countdown(_) => Some("Start next wave".to_string()),
         WavePhase::Active if !state.rush => Some(format!(
             "2x speed  +$ {}",
-            state.rush_bonus(living.iter().count())
+            state.rush_bonus(living.iter().count(), skills.rush_bonus_mult())
         )),
-        // The rush is already running; there is nothing left to press.
-        WavePhase::Active => None,
+        // Rush already running, or the level is already won.
+        WavePhase::Active | WavePhase::Cleared(_) => None,
     };
     for mut visibility in &mut roots {
         *visibility = if caption.is_some() {

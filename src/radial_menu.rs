@@ -8,12 +8,14 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use bevy::prelude::*;
 
+use crate::audio::{PlaySound, SoundKind};
 use crate::cursor::CursorWorldPos;
 use crate::economy::Money;
 use crate::game_state::GameState;
 use crate::level::BuildSpot;
 use crate::palette;
 use crate::selection::Selection;
+use crate::skills::Skills;
 use crate::textures::CircleTexture;
 use crate::tower::{self, TowerKind, ALL_TOWER_KINDS};
 
@@ -35,6 +37,8 @@ pub struct RadialMenu;
 pub struct RadialOption {
     pub kind: TowerKind,
     pub hovered: bool,
+    /// Kinds not yet unlocked in the skill tree show greyed with a padlock.
+    pub locked: bool,
 }
 
 #[derive(Component)]
@@ -59,11 +63,11 @@ impl Plugin for RadialMenuPlugin {
     }
 }
 
-fn option_color(kind: TowerKind, money: u32) -> Color {
-    if money >= kind.spec().cost {
-        palette::TOWER
+fn option_color(kind: TowerKind, money: u32, skills: &Skills) -> Color {
+    if skills.tower_unlocked(kind) && money >= skills.tower_cost(kind) {
+        palette::tower()
     } else {
-        palette::GRID_LINE
+        palette::grid_line()
     }
 }
 
@@ -72,6 +76,7 @@ fn sync_menu_to_selection(
     selection: Res<Selection>,
     money: Res<Money>,
     circle: Res<CircleTexture>,
+    skills: Res<Skills>,
     spots: Query<(&BuildSpot, &Transform)>,
     menus: Query<Entity, With<RadialMenu>>,
 ) {
@@ -102,20 +107,43 @@ fn sync_menu_to_selection(
 
                 menu.spawn((
                     Sprite::from_color(
-                        palette::GRID_LINE,
+                        palette::grid_line(),
                         Vec2::new(MENU_RADIUS, LINE_THICKNESS),
                     ),
                     Transform::from_translation((offset / 2.0).extend(0.0))
                         .with_rotation(Quat::from_rotation_z(angle)),
                 ));
-                menu.spawn((
-                    RadialOption { kind, hovered: false },
-                    circle.sprite(option_color(kind, money.0), OPTION_RADIUS),
+                let locked = !skills.tower_unlocked(kind);
+                let mut option = menu.spawn((
+                    RadialOption {
+                        kind,
+                        hovered: false,
+                        locked,
+                    },
+                    circle.sprite(option_color(kind, money.0, &skills), OPTION_RADIUS),
                     Transform::from_translation(offset.extend(0.2)),
                 ));
+                if locked {
+                    // A small flat padlock: hollow shackle over a solid body.
+                    option.with_children(|lock| {
+                        let color = palette::ui_text().with_alpha(0.55);
+                        lock.spawn((
+                            circle.sprite(color, 4.0),
+                            Transform::from_xyz(0.0, 3.5, 0.01),
+                        ));
+                        lock.spawn((
+                            circle.sprite(palette::grid_line(), 2.25),
+                            Transform::from_xyz(0.0, 3.5, 0.02),
+                        ));
+                        lock.spawn((
+                            Sprite::from_color(color, Vec2::new(10.0, 8.0)),
+                            Transform::from_xyz(0.0, -2.0, 0.03),
+                        ));
+                    });
+                }
             }
             menu.spawn((
-                circle.sprite(palette::BUILD_SPOT, CENTER_RADIUS),
+                circle.sprite(palette::build_spot(), CENTER_RADIUS),
                 Transform::from_xyz(0.0, 0.0, 0.1),
             ));
         });
@@ -138,12 +166,16 @@ fn hover_options(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn click_options(
     mut commands: Commands,
     mouse: Res<ButtonInput<MouseButton>>,
+    circle: Res<CircleTexture>,
+    skills: Res<Skills>,
     options: Query<&RadialOption>,
     mut selection: ResMut<Selection>,
     mut money: ResMut<Money>,
+    mut sounds: MessageWriter<PlaySound>,
     mut spots: Query<&mut BuildSpot>,
 ) {
     if !mouse.just_pressed(MouseButton::Left) {
@@ -159,27 +191,30 @@ fn click_options(
         let Ok(mut spot) = spots.get_mut(spot_entity) else {
             return;
         };
-        let spec = option.kind.spec();
-        if spot.occupied || money.0 < spec.cost {
+        let cost = skills.tower_cost(option.kind);
+        if option.locked || spot.occupied || money.0 < cost {
             return;
         }
-        money.0 -= spec.cost;
+        money.0 -= cost;
         spot.occupied = true;
-        let tower_entity = tower::spawn_tower(&mut commands, option.kind, spot.cell);
+        let tower_entity =
+            tower::spawn_tower(&mut commands, &circle, option.kind, spot.cell, &skills);
         *selection = Selection::Tower(tower_entity);
+        sounds.write(PlaySound(SoundKind::TowerPlace));
         return;
     }
 }
 
 fn recolor_options_on_money_change(
     money: Res<Money>,
+    skills: Res<Skills>,
     mut options: Query<(&RadialOption, &mut Sprite)>,
 ) {
     if !money.is_changed() {
         return;
     }
     for (option, mut sprite) in &mut options {
-        sprite.color = option_color(option.kind, money.0);
+        sprite.color = option_color(option.kind, money.0, &skills);
     }
 }
 
@@ -187,6 +222,7 @@ fn recolor_options_on_money_change(
 fn sync_info_card(
     mut commands: Commands,
     mut shown_kind: Local<Option<TowerKind>>,
+    skills: Res<Skills>,
     options: Query<(&RadialOption, &GlobalTransform)>,
     cards: Query<Entity, With<InfoCard>>,
     window: Query<&Window>,
@@ -238,7 +274,7 @@ fn sync_info_card(
                 padding: UiRect::all(Val::Px(12.0)),
                 ..default()
             },
-            BackgroundColor(palette::PANEL),
+            BackgroundColor(palette::panel()),
         ))
         .with_children(|card| {
             card.spawn((
@@ -247,7 +283,7 @@ fn sync_info_card(
                     font_size: FontSize::Px(16.0),
                     ..default()
                 },
-                TextColor(palette::UI_TEXT),
+                TextColor(palette::ui_text()),
             ));
             card.spawn((
                 Text::new(spec.description),
@@ -255,15 +291,26 @@ fn sync_info_card(
                     font_size: FontSize::Px(12.0),
                     ..default()
                 },
-                TextColor(palette::UI_TEXT.with_alpha(0.7)),
+                TextColor(palette::ui_text().with_alpha(0.7)),
             ));
-            card.spawn((
-                Text::new(format!("$ {}", spec.cost)),
-                TextFont {
-                    font_size: FontSize::Px(14.0),
-                    ..default()
-                },
-                TextColor(palette::MONEY),
-            ));
+            if option.locked {
+                card.spawn((
+                    Text::new("Locked — unlock in the skill tree"),
+                    TextFont {
+                        font_size: FontSize::Px(13.0),
+                        ..default()
+                    },
+                    TextColor(palette::ui_text().with_alpha(0.6)),
+                ));
+            } else {
+                card.spawn((
+                    Text::new(format!("$ {}", skills.tower_cost(option.kind))),
+                    TextFont {
+                        font_size: FontSize::Px(14.0),
+                        ..default()
+                    },
+                    TextColor(palette::money()),
+                ));
+            }
         });
 }

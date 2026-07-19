@@ -1,0 +1,205 @@
+//! Sound effects and ambient music.
+//!
+//! Gameplay systems write [`PlaySound`] messages; a single playback system
+//! drains them once per frame. That drain is the choke point for coalescing,
+//! cooldowns, voice caps, and pitch variance — so frequent events (coin
+//! bursts, multi-tower fire) stay cheap and don't stack into a wall of noise.
+//!
+//! Replace the WAV files under `assets/sounds/` with your own clips; paths are
+//! fixed by [`SoundKind::path`].
+
+use bevy::audio::Volume;
+use bevy::prelude::*;
+
+use crate::game_state::GameState;
+
+const MAX_SFX_VOICES: usize = 16;
+const PITCH_VARIANCE: f32 = 0.08;
+
+/// One-shot SFX kinds that gameplay can request.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[repr(u8)]
+pub enum SoundKind {
+    TowerFire = 0,
+    ProjectileImpact,
+    EnemyDeath,
+    CoinPickup,
+    TowerPlace,
+    Upgrade,
+    NexusHit,
+}
+
+const SOUND_KIND_COUNT: usize = 7;
+
+impl SoundKind {
+    const ALL: [SoundKind; SOUND_KIND_COUNT] = [
+        SoundKind::TowerFire,
+        SoundKind::ProjectileImpact,
+        SoundKind::EnemyDeath,
+        SoundKind::CoinPickup,
+        SoundKind::TowerPlace,
+        SoundKind::Upgrade,
+        SoundKind::NexusHit,
+    ];
+
+    fn path(self) -> &'static str {
+        match self {
+            SoundKind::TowerFire => "sounds/tower_fire.wav",
+            SoundKind::ProjectileImpact => "sounds/projectile_impact.wav",
+            SoundKind::EnemyDeath => "sounds/enemy_death.wav",
+            SoundKind::CoinPickup => "sounds/coin_pickup.wav",
+            SoundKind::TowerPlace => "sounds/tower_place.wav",
+            SoundKind::Upgrade => "sounds/upgrade.wav",
+            SoundKind::NexusHit => "sounds/nexus_hit.wav",
+        }
+    }
+
+    fn index(self) -> usize {
+        self as usize
+    }
+
+    /// Minimum seconds between starts of this kind (after coalescing).
+    fn cooldown(self) -> f32 {
+        match self {
+            SoundKind::TowerFire => 0.06,
+            SoundKind::ProjectileImpact => 0.05,
+            SoundKind::EnemyDeath => 0.08,
+            SoundKind::CoinPickup => 0.04,
+            SoundKind::TowerPlace => 0.0,
+            SoundKind::Upgrade => 0.0,
+            SoundKind::NexusHit => 0.0,
+        }
+    }
+
+    fn volume(self) -> Volume {
+        match self {
+            SoundKind::TowerFire => Volume::Linear(0.35),
+            SoundKind::ProjectileImpact => Volume::Linear(0.4),
+            SoundKind::EnemyDeath => Volume::Linear(0.45),
+            SoundKind::CoinPickup => Volume::Linear(0.3),
+            SoundKind::TowerPlace => Volume::Linear(0.5),
+            SoundKind::Upgrade => Volume::Linear(0.5),
+            SoundKind::NexusHit => Volume::Linear(0.7),
+        }
+    }
+}
+
+/// Request a sound effect. Many writers; one reader in [`play_sounds`].
+#[derive(Message, Clone, Copy, Debug)]
+pub struct PlaySound(pub SoundKind);
+
+/// Preloaded handles — playing never touches the asset server.
+#[derive(Resource)]
+struct SoundAssets {
+    sfx: [Handle<AudioSource>; SOUND_KIND_COUNT],
+    ambient: Handle<AudioSource>,
+}
+
+impl FromWorld for SoundAssets {
+    fn from_world(world: &mut World) -> Self {
+        let server = world.resource::<AssetServer>();
+        let sfx = SoundKind::ALL.map(|kind| server.load(kind.path()));
+        let ambient = server.load("sounds/ambient.wav");
+        Self { sfx, ambient }
+    }
+}
+
+/// Cooldown clocks keyed by [`SoundKind`].
+#[derive(Resource)]
+struct SoundGate {
+    last_played: [f32; SOUND_KIND_COUNT],
+}
+
+impl Default for SoundGate {
+    fn default() -> Self {
+        Self {
+            last_played: [f32::NEG_INFINITY; SOUND_KIND_COUNT],
+        }
+    }
+}
+
+#[derive(Component)]
+struct SfxVoice;
+
+#[derive(Component)]
+struct AmbientMusic;
+
+pub struct AudioPlugin;
+
+impl Plugin for AudioPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_message::<PlaySound>()
+            .init_resource::<SoundAssets>()
+            .init_resource::<SoundGate>()
+            .add_systems(OnEnter(GameState::Playing), start_ambient)
+            .add_systems(OnExit(GameState::Playing), stop_ambient)
+            // After Update writers so same-frame requests play this frame.
+            .add_systems(PostUpdate, play_sounds);
+    }
+}
+
+fn start_ambient(
+    mut commands: Commands,
+    assets: Res<SoundAssets>,
+    existing: Query<(), With<AmbientMusic>>,
+) {
+    if !existing.is_empty() {
+        return;
+    }
+    commands.spawn((
+        AmbientMusic,
+        AudioPlayer::new(assets.ambient.clone()),
+        PlaybackSettings::LOOP.with_volume(Volume::Linear(0.22)),
+    ));
+}
+
+fn stop_ambient(mut commands: Commands, ambient: Query<Entity, With<AmbientMusic>>) {
+    for entity in &ambient {
+        commands.entity(entity).despawn();
+    }
+}
+
+fn play_sounds(
+    mut commands: Commands,
+    mut reader: MessageReader<PlaySound>,
+    mut gate: ResMut<SoundGate>,
+    time: Res<Time>,
+    assets: Res<SoundAssets>,
+    voices: Query<(), With<SfxVoice>>,
+) {
+    // Per-kind frame coalescing: many CoinPickup writes → one start.
+    let mut requested = [false; SOUND_KIND_COUNT];
+    for PlaySound(kind) in reader.read() {
+        requested[kind.index()] = true;
+    }
+
+    let now = time.elapsed_secs();
+    let mut voice_count = voices.iter().count();
+
+    for kind in SoundKind::ALL {
+        if !requested[kind.index()] {
+            continue;
+        }
+        if voice_count >= MAX_SFX_VOICES {
+            break;
+        }
+        let last = gate.last_played[kind.index()];
+        if now - last < kind.cooldown() {
+            continue;
+        }
+
+        // Light pitch variance so repeated clips don't sound robotic.
+        let seed = now * 17.3 + kind.index() as f32 * 5.1;
+        let pitch = 1.0 + seed.sin() * PITCH_VARIANCE;
+
+        commands.spawn((
+            SfxVoice,
+            AudioPlayer::new(assets.sfx[kind.index()].clone()),
+            PlaybackSettings::DESPAWN
+                .with_volume(kind.volume())
+                .with_speed(pitch),
+        ));
+        gate.last_played[kind.index()] = now;
+        voice_count += 1;
+    }
+}

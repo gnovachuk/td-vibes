@@ -5,10 +5,12 @@ use std::f32::consts::TAU;
 
 use bevy::prelude::*;
 
+use crate::audio::{PlaySound, SoundKind};
 use crate::cursor::CursorWorldPos;
 use crate::economy::Money;
 use crate::game_state::GameState;
 use crate::palette;
+use crate::skills::Skills;
 use crate::textures::CircleTexture;
 
 const COIN_VALUE: u32 = 5;
@@ -61,13 +63,13 @@ pub fn spawn_coin_burst(
                     value: COIN_VALUE,
                     velocity: Vec2::from_angle(angle) * speed,
                 },
-                circle.sprite(palette::MONEY, COIN_RADIUS),
+                circle.sprite(palette::money(), COIN_RADIUS),
                 Transform::from_translation(pos.extend(6.0)),
             ))
             .with_children(|parent| {
                 parent.spawn((
                     CoinGlow,
-                    circle.sprite(palette::MONEY.with_alpha(GLOW_ALPHA), GLOW_RADIUS),
+                    circle.sprite(palette::money().with_alpha(GLOW_ALPHA), GLOW_RADIUS),
                     Transform::from_xyz(0.0, 0.0, -0.1),
                 ));
             });
@@ -78,11 +80,17 @@ fn move_and_collect_coins(
     mut commands: Commands,
     time: Res<Time>,
     cursor: Res<CursorWorldPos>,
+    skills: Res<Skills>,
     mut money: ResMut<Money>,
+    mut sounds: MessageWriter<PlaySound>,
     mut coins: Query<(Entity, &mut Coin, &mut Transform)>,
 ) {
     let dt = time.delta_secs();
     let cursor_world = cursor.0;
+    // Magnet perks widen the pull; the Collector perk removes the limit so
+    // coins home in from anywhere on the field.
+    let attract_radius = ATTRACT_RADIUS * skills.magnet_mult();
+    let auto_collect = skills.auto_collect();
 
     for (entity, mut coin, mut transform) in &mut coins {
         let pos = transform.translation.truncate();
@@ -92,12 +100,14 @@ fn move_and_collect_coins(
             let dist = to_cursor.length();
             if dist < COLLECT_RADIUS {
                 money.0 += coin.value;
+                sounds.write(PlaySound(SoundKind::CoinPickup));
                 commands.entity(entity).despawn();
                 continue;
             }
-            if dist < ATTRACT_RADIUS {
-                // Pull harder the closer the cursor gets.
-                let strength = 1.0 - dist / ATTRACT_RADIUS;
+            if auto_collect || dist < attract_radius {
+                // Pull harder the closer the cursor gets; distant coins under
+                // auto-collect still get a steady baseline tug.
+                let strength = (1.0 - dist / attract_radius).max(0.0);
                 coin.velocity += to_cursor / dist * ATTRACT_ACCEL * (0.3 + strength) * dt;
             }
         }

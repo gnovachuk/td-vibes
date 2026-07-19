@@ -80,10 +80,14 @@ fn sync_overlay(
     let Some((center, range)) = target else {
         return;
     };
+    // Rangeless towers (the Harvester) have nothing to preview.
+    if range <= 0.0 {
+        return;
+    }
 
     commands.spawn((
         RangeOverlay,
-        circle.sprite(palette::TOWER.with_alpha(FILL_ALPHA), range),
+        circle.sprite(palette::tower().with_alpha(FILL_ALPHA), range),
         Transform::from_translation(center.extend(FILL_Z)),
     ));
 
@@ -100,7 +104,7 @@ fn sync_overlay(
                 let angle = i as f32 * TAU / dash_count as f32;
                 ring.spawn((
                     Sprite::from_color(
-                        palette::TOWER.with_alpha(DASH_ALPHA),
+                        palette::tower().with_alpha(DASH_ALPHA),
                         Vec2::new(DASH_LENGTH, DASH_THICKNESS),
                     ),
                     Transform::from_translation((Vec2::from_angle(angle) * range).extend(0.0))

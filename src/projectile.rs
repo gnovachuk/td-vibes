@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 
+use crate::audio::{PlaySound, SoundKind};
 use crate::enemy::Enemy;
 use crate::game_state::GameState;
 use crate::palette;
@@ -19,7 +20,7 @@ pub struct Projectile {
 pub fn spawn_projectile(commands: &mut Commands, from: Vec2, target: Entity, damage: i32) {
     commands.spawn((
         Projectile { target, damage },
-        Sprite::from_color(palette::PROJECTILE, Vec2::splat(PROJECTILE_SIZE)),
+        Sprite::from_color(palette::projectile(), Vec2::splat(PROJECTILE_SIZE)),
         Transform::from_translation(from.extend(5.0)),
     ));
 }
@@ -38,6 +39,7 @@ impl Plugin for ProjectilePlugin {
 fn move_projectiles(
     mut commands: Commands,
     time: Res<Time>,
+    mut sounds: MessageWriter<PlaySound>,
     mut projectiles: Query<(Entity, &Projectile, &mut Transform)>,
     mut enemies: Query<(&mut Enemy, &Transform), Without<Projectile>>,
 ) {
@@ -55,6 +57,7 @@ fn move_projectiles(
         if to_target.length() <= step + HIT_RADIUS {
             // Death (and the coin reward) is handled by the enemy module.
             enemy.hp -= projectile.damage;
+            sounds.write(PlaySound(SoundKind::ProjectileImpact));
             commands.entity(entity).despawn();
         } else {
             let new_pos = pos + to_target.normalize() * step;
