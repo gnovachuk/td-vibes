@@ -1,6 +1,8 @@
-// Wave definitions for level 2 — much harder than level 1: shorter grace
-// periods, denser spawns, and heavy Brute pressure from the mid-game on.
-// Each wave is a list of spawn groups:
+// Wave definitions for level 2. Difficulty scales mainly through enemy
+// DURABILITY LAYERS (see `waves::wave_extra_layers`), which kick in from
+// wave 4 on — so raw spawn counts here ramp gently and stay modest. Waves
+// 1-3 are plain (no layers): an easy intro that eases into the first
+// layered wave rather than walling a lightly-upgraded board.
 //   (enemy, count, start, interval)
 // where `start` is seconds after the wave begins and `interval` is the
 // spacing between spawns within the group. Edit freely; changes apply on
@@ -11,39 +13,42 @@
     // Delay between a wave being cleared and the next one starting.
     time_between_waves: 4.0,
     waves: [
+        // 1-3: plain, no layers yet. A gentle ramp.
         (groups: [
             (enemy: Basic, count: 8, start: 0.0, interval: 1.0),
             (enemy: Runner, count: 3, start: 4.0, interval: 0.7),
         ]),
         (groups: [
-            (enemy: Runner, count: 8, start: 0.0, interval: 0.6),
-            (enemy: Basic, count: 6, start: 2.0, interval: 0.9),
+            (enemy: Runner, count: 6, start: 0.0, interval: 0.6),
+            (enemy: Basic, count: 8, start: 2.0, interval: 0.9),
             (enemy: Brute, count: 1, start: 6.0, interval: 1.0),
         ]),
         (groups: [
             (enemy: Basic, count: 10, start: 0.0, interval: 0.7),
-            (enemy: Runner, count: 6, start: 3.0, interval: 0.5),
-            (enemy: Brute, count: 2, start: 5.0, interval: 3.0),
+            (enemy: Runner, count: 8, start: 3.0, interval: 0.5),
+            (enemy: Brute, count: 2, start: 5.0, interval: 2.5),
         ]),
+        // 4-6: enemies now carry one durability layer; counts stay modest.
         (groups: [
             (enemy: Runner, count: 10, start: 0.0, interval: 0.5),
-            (enemy: Brute, count: 3, start: 3.0, interval: 2.5),
-            (enemy: Basic, count: 8, start: 6.0, interval: 0.7),
+            (enemy: Basic, count: 10, start: 2.0, interval: 0.7),
+            (enemy: Brute, count: 3, start: 5.0, interval: 2.2),
         ]),
         (groups: [
-            (enemy: Brute, count: 4, start: 0.0, interval: 2.0),
-            (enemy: Runner, count: 10, start: 2.0, interval: 0.4),
-            (enemy: Basic, count: 10, start: 5.0, interval: 0.6),
+            (enemy: Runner, count: 12, start: 0.0, interval: 0.5),
+            (enemy: Basic, count: 10, start: 2.5, interval: 0.65),
+            (enemy: Brute, count: 3, start: 5.5, interval: 2.5),
         ]),
         (groups: [
-            (enemy: Basic, count: 14, start: 0.0, interval: 0.5),
-            (enemy: Runner, count: 12, start: 2.0, interval: 0.4),
-            (enemy: Brute, count: 5, start: 6.0, interval: 2.0),
+            (enemy: Basic, count: 12, start: 0.0, interval: 0.55),
+            (enemy: Runner, count: 12, start: 2.5, interval: 0.45),
+            (enemy: Brute, count: 4, start: 5.5, interval: 2.0),
         ]),
+        // 7: two layers each — the last stand before the boss.
         (groups: [
-            (enemy: Brute, count: 8, start: 0.0, interval: 1.5),
-            (enemy: Runner, count: 14, start: 3.0, interval: 0.35),
-            (enemy: Basic, count: 12, start: 6.0, interval: 0.5),
+            (enemy: Runner, count: 10, start: 0.0, interval: 0.5),
+            (enemy: Basic, count: 10, start: 2.5, interval: 0.6),
+            (enemy: Brute, count: 3, start: 5.0, interval: 2.5),
         ]),
     ],
 )

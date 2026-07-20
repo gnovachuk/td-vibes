@@ -1,35 +1,12 @@
-use bevy::camera::ScalingMode;
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, WindowMode};
 
-mod audio;
-mod camera_shake;
-mod cannon;
-mod coins;
-mod cursor;
-mod economy;
-mod enemy;
-mod game_state;
-mod grass;
-mod grid;
-mod level;
-mod menu;
-mod nexus;
-mod palette;
-mod progress;
-mod projectile;
-mod radial_menu;
-mod range_overlay;
-mod save;
-mod selection;
-mod skill_screen;
-mod skills;
-mod textures;
-mod theme;
-mod tower;
+mod core;
+mod gameplay;
+mod meta;
 mod ui;
-mod water;
-mod waves;
+
+use crate::core::palette;
 
 fn main() {
     App::new()
@@ -43,53 +20,63 @@ fn main() {
             ..default()
         }))
         .insert_resource(ClearColor(palette::background()))
+        // Engine-side infrastructure and meta progression.
         .add_plugins((
-            textures::TexturesPlugin,
-            audio::AudioPlugin,
-            camera_shake::CameraShakePlugin,
-            game_state::GameStatePlugin,
-            save::SavePlugin,
-            grid::GridPlugin,
-            level::LevelPlugin,
-            grass::GrassPlugin,
-            water::WaterPlugin,
-            economy::EconomyPlugin,
-            tower::TowerPlugin,
-            enemy::EnemyPlugin,
-            nexus::NexusPlugin,
-            waves::WavesPlugin,
-            projectile::ProjectilePlugin,
+            core::textures::TexturesPlugin,
+            core::audio::AudioPlugin,
+            core::camera::CameraPlugin,
+            core::camera_shake::CameraShakePlugin,
+            core::game_state::GameStatePlugin,
+            core::cursor::CursorPlugin,
+            core::theme::ThemePlugin,
+            meta::save::SavePlugin,
         ))
+        // Cosmetic scenery: shader water/ice, grass, trees, snowfall, and
+        // the Neon District's canals, billboards, rain, signs, and FX.
         .add_plugins((
-            menu::MenuPlugin,
-            skill_screen::SkillScreenPlugin,
-            cannon::CannonPlugin,
-            coins::CoinsPlugin,
-            cursor::CursorPlugin,
-            selection::SelectionPlugin,
-            radial_menu::RadialMenuPlugin,
-            range_overlay::RangeOverlayPlugin,
-            ui::UiPlugin,
-            theme::ThemePlugin,
+            gameplay::scenery::grass::GrassPlugin,
+            gameplay::scenery::water::WaterPlugin,
+            gameplay::scenery::ice::IcePlugin,
+            gameplay::scenery::snow::SnowPlugin,
+            gameplay::scenery::trees::TreesPlugin,
+            gameplay::scenery::canal::CanalPlugin,
+            gameplay::scenery::holo::HoloPlugin,
+            gameplay::scenery::rain::RainPlugin,
+            gameplay::scenery::signs::SignsPlugin,
+            gameplay::scenery::neonfx::NeonFxPlugin,
         ))
-        .add_systems(Startup, spawn_camera)
+        // Gameplay: the simulation, no UI.
+        .add_plugins((
+            gameplay::run::RunPlugin,
+            gameplay::level::LevelPlugin,
+            gameplay::music::MusicPlugin,
+            gameplay::economy::EconomyPlugin,
+            gameplay::tower::TowerPlugin,
+            gameplay::enemy::EnemyPlugin,
+            gameplay::nexus::NexusPlugin,
+            gameplay::waves::WavesPlugin,
+            gameplay::projectile::ProjectilePlugin,
+            gameplay::coins::CoinsPlugin,
+            gameplay::cannon::CannonPlugin,
+            gameplay::selection::SelectionPlugin,
+            gameplay::shadows::ShadowsPlugin,
+            gameplay::range_overlay::RangeOverlayPlugin,
+        ))
+        // UI: screens, HUD, and in-world menus.
+        .add_plugins((
+            ui::widgets::WidgetsPlugin,
+            ui::hud::HudPlugin,
+            ui::screens::main_menu::MainMenuPlugin,
+            ui::screens::save_select::SaveSelectPlugin,
+            ui::screens::level_select::LevelSelectPlugin,
+            ui::screens::pause::PauseScreenPlugin,
+            ui::screens::end::EndScreenPlugin,
+            ui::screens::skill_screen::SkillScreenPlugin,
+            ui::radial_menu::RadialMenuPlugin,
+            ui::upgrade_panel::UpgradePanelPlugin,
+        ))
         .add_systems(Update, toggle_fullscreen)
         .run();
-}
-
-fn spawn_camera(mut commands: Commands) {
-    // Always show at least the designed 1280x720 board area, whatever the
-    // window or monitor resolution; extra space letterboxes with background.
-    commands.spawn((
-        Camera2d,
-        Projection::Orthographic(OrthographicProjection {
-            scaling_mode: ScalingMode::AutoMin {
-                min_width: 1280.0,
-                min_height: 720.0,
-            },
-            ..OrthographicProjection::default_2d()
-        }),
-    ));
 }
 
 /// F11 (or Cmd/Ctrl+F) toggles borderless fullscreen.

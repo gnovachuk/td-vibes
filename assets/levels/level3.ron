@@ -42,18 +42,18 @@
         ]),
         (groups: [
             (enemy: Brute, count: 8, start: 0.0, interval: 1.3),
-            (enemy: Runner, count: 16, start: 2.0, interval: 0.3),
+            (enemy: Runner, count: 8, start: 2.0, interval: 0.3),
             (enemy: Basic, count: 14, start: 4.0, interval: 0.45),
         ]),
         (groups: [
-            (enemy: Runner, count: 20, start: 0.0, interval: 0.28),
+            (enemy: Runner, count: 3, start: 0.0, interval: 0.28),
             (enemy: Brute, count: 9, start: 2.0, interval: 1.2),
             (enemy: Basic, count: 16, start: 5.0, interval: 0.4),
         ]),
         (groups: [
             (enemy: Brute, count: 12, start: 0.0, interval: 1.0),
-            (enemy: Runner, count: 22, start: 2.0, interval: 0.25),
-            (enemy: Basic, count: 18, start: 4.0, interval: 0.35),
+            (enemy: Runner, count: 9, start: 2.0, interval: 0.25),
+            (enemy: Basic, count: 3, start: 4.0, interval: 0.35),
         ]),
     ],
 )

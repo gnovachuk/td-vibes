@@ -1,0 +1,96 @@
+// Wave definitions for level 4 (Frozen Reach) — the hardest level: twelve
+// waves attacking from BOTH entrances. Each spawn group carries a `side`:
+//   0 = the south-west road, 1 = the north-east road.
+// The choreography alternates feints and hammers — a trickle on one front
+// while the other floods — so static, one-sided defenses bleed out.
+// Shardlings (crystal walkers) split into two fast Shards on death.
+// The finale (appended in code) sends one boss down EACH road at once.
+//   (enemy, count, start, interval, side)
+(
+    // Grace period before wave 1 so the player can build.
+    first_wave_delay: 6.0,
+    // Delay between a wave being cleared and the next one starting.
+    time_between_waves: 3.0,
+    waves: [
+        // 1: a gentle introduction to fighting on two fronts.
+        (groups: [
+            (enemy: Basic, count: 6, start: 0.0, interval: 0.9, side: 0),
+            (enemy: Basic, count: 6, start: 2.0, interval: 0.9, side: 1),
+        ]),
+        // 2: runners probe the east while the west keeps marching.
+        (groups: [
+            (enemy: Basic, count: 8, start: 0.0, interval: 0.8, side: 0),
+            (enemy: Runner, count: 6, start: 1.5, interval: 0.5, side: 1),
+            (enemy: Basic, count: 4, start: 5.0, interval: 0.8, side: 1),
+        ]),
+        // 3: the first Shardlings — each one is really three enemies.
+        (groups: [
+            (enemy: Shardling, count: 3, start: 0.0, interval: 2.2, side: 0),
+            (enemy: Basic, count: 8, start: 1.0, interval: 0.7, side: 1),
+            (enemy: Runner, count: 5, start: 4.0, interval: 0.5, side: 0),
+        ]),
+        // 4: feint west, hammer east.
+        (groups: [
+            (enemy: Runner, count: 4, start: 0.0, interval: 0.6, side: 0),
+            (enemy: Basic, count: 10, start: 0.5, interval: 0.6, side: 1),
+            (enemy: Shardling, count: 3, start: 3.0, interval: 2.0, side: 1),
+            (enemy: Brute, count: 1, start: 6.0, interval: 2.0, side: 1),
+        ]),
+        // 5: brutes anchor both roads for the first time.
+        (groups: [
+            (enemy: Brute, count: 2, start: 0.0, interval: 2.5, side: 0),
+            (enemy: Brute, count: 2, start: 1.2, interval: 2.5, side: 1),
+            (enemy: Runner, count: 8, start: 2.0, interval: 0.45, side: 0),
+            (enemy: Basic, count: 8, start: 4.0, interval: 0.6, side: 1),
+        ]),
+        // 6: a shard storm — splits everywhere at once.
+        (groups: [
+            (enemy: Shardling, count: 4, start: 0.0, interval: 1.8, side: 0),
+            (enemy: Shardling, count: 4, start: 0.9, interval: 1.8, side: 1),
+            (enemy: Runner, count: 8, start: 4.0, interval: 0.4, side: 1),
+        ]),
+        // 7: feint east, hammer west.
+        (groups: [
+            (enemy: Runner, count: 5, start: 0.0, interval: 0.5, side: 1),
+            (enemy: Basic, count: 12, start: 0.5, interval: 0.5, side: 0),
+            (enemy: Shardling, count: 4, start: 2.5, interval: 1.6, side: 0),
+            (enemy: Brute, count: 2, start: 6.0, interval: 2.0, side: 0),
+        ]),
+        // 8: relentless pressure, no quiet front anymore.
+        (groups: [
+            (enemy: Basic, count: 10, start: 0.0, interval: 0.5, side: 0),
+            (enemy: Basic, count: 10, start: 0.5, interval: 0.5, side: 1),
+            (enemy: Brute, count: 3, start: 3.0, interval: 1.8, side: 0),
+            (enemy: Runner, count: 10, start: 4.0, interval: 0.35, side: 1),
+        ]),
+        // 9: brute columns with shard escorts.
+        (groups: [
+            (enemy: Brute, count: 4, start: 0.0, interval: 1.6, side: 0),
+            (enemy: Brute, count: 4, start: 0.8, interval: 1.6, side: 1),
+            (enemy: Shardling, count: 3, start: 3.5, interval: 1.6, side: 0),
+            (enemy: Shardling, count: 3, start: 4.3, interval: 1.6, side: 1),
+        ]),
+        // 10: the runner flood — speed on both roads at once.
+        (groups: [
+            (enemy: Runner, count: 14, start: 0.0, interval: 0.3, side: 0),
+            (enemy: Runner, count: 14, start: 1.0, interval: 0.3, side: 1),
+            (enemy: Shardling, count: 3, start: 5.0, interval: 1.5, side: 0),
+            (enemy: Basic, count: 8, start: 6.0, interval: 0.5, side: 1),
+        ]),
+        // 11: everything the mountain has.
+        (groups: [
+            (enemy: Brute, count: 5, start: 0.0, interval: 1.4, side: 0),
+            (enemy: Shardling, count: 5, start: 1.0, interval: 1.4, side: 1),
+            (enemy: Basic, count: 12, start: 3.0, interval: 0.45, side: 1),
+            (enemy: Runner, count: 12, start: 4.0, interval: 0.35, side: 0),
+        ]),
+        // 12: the last stand before the twins come.
+        (groups: [
+            (enemy: Brute, count: 6, start: 0.0, interval: 1.2, side: 1),
+            (enemy: Brute, count: 4, start: 1.0, interval: 1.4, side: 0),
+            (enemy: Shardling, count: 4, start: 3.0, interval: 1.4, side: 0),
+            (enemy: Shardling, count: 4, start: 3.8, interval: 1.4, side: 1),
+            (enemy: Runner, count: 14, start: 6.0, interval: 0.3, side: 1),
+        ]),
+    ],
+)

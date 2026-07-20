@@ -1,0 +1,140 @@
+// Wave definitions for level 5 (Neon District) — the hardest level.
+//
+// One road: a grand spiral, four laps to the nexus. The threat economy is
+// built around DENSITY, not bulk: Motes are 1-HP drones that arrive in
+// tight packs (interval 0.12-0.2 keeps a pack bunched inside one Tesla
+// chain), and Phase drones blink out of phase so projectile towers waste
+// shots. A fast-firing Basic kills one mote per shot; a Tesla chain deletes
+// half a pack per zap — that asymmetry is the whole level.
+//
+// Motes pay 1 coin each, so the swarm doesn't inflate the economy; the
+// Basics/Runners/Brutes threaded between packs are the actual payroll.
+//
+// There is NO boss (finale: Flood in the level def): wave 15 IS the finale,
+// an accelerating flood of everything at once that must be out-damaged.
+//   (enemy, count, start, interval)
+(
+    // The spiral is long; a shorter grace period keeps the pressure honest.
+    first_wave_delay: 6.0,
+    time_between_waves: 3.0,
+    waves: [
+        // 1: first mote packs — watch them bunch on the corners.
+        (groups: [
+            (enemy: Mote, count: 10, start: 0.0, interval: 0.15),
+            (enemy: Basic, count: 4, start: 3.0, interval: 0.8),
+            (enemy: Mote, count: 10, start: 6.0, interval: 0.15),
+        ]),
+        // 2: two packs and the payroll marches between them.
+        (groups: [
+            (enemy: Mote, count: 12, start: 0.0, interval: 0.14),
+            (enemy: Basic, count: 6, start: 2.5, interval: 0.7),
+            (enemy: Mote, count: 12, start: 6.0, interval: 0.14),
+            (enemy: Runner, count: 4, start: 8.5, interval: 0.5),
+        ]),
+        // 3: the first Phase drones — projectiles start whiffing.
+        (groups: [
+            (enemy: Phase, count: 3, start: 0.0, interval: 1.6),
+            (enemy: Mote, count: 12, start: 2.0, interval: 0.14),
+            (enemy: Basic, count: 6, start: 5.0, interval: 0.7),
+        ]),
+        // 4: packs stacked closer; a brute anchors the rear.
+        (groups: [
+            (enemy: Mote, count: 14, start: 0.0, interval: 0.13),
+            (enemy: Mote, count: 14, start: 3.5, interval: 0.13),
+            (enemy: Runner, count: 6, start: 6.0, interval: 0.45),
+            (enemy: Brute, count: 1, start: 8.0, interval: 2.0),
+        ]),
+        // 5: phase screen in front, packs pouring in behind it.
+        (groups: [
+            (enemy: Phase, count: 4, start: 0.0, interval: 1.2),
+            (enemy: Mote, count: 14, start: 2.5, interval: 0.13),
+            (enemy: Mote, count: 14, start: 5.5, interval: 0.13),
+            (enemy: Basic, count: 8, start: 8.0, interval: 0.6),
+        ]),
+        // 6: the runner wedge splits attention from the packs.
+        (groups: [
+            (enemy: Runner, count: 10, start: 0.0, interval: 0.35),
+            (enemy: Mote, count: 16, start: 2.0, interval: 0.12),
+            (enemy: Phase, count: 4, start: 5.0, interval: 1.2),
+            (enemy: Brute, count: 2, start: 8.0, interval: 2.0),
+        ]),
+        // 7: double pack train — chains should be earning their keep.
+        (groups: [
+            (enemy: Mote, count: 16, start: 0.0, interval: 0.12),
+            (enemy: Mote, count: 16, start: 2.8, interval: 0.12),
+            (enemy: Mote, count: 16, start: 5.6, interval: 0.12),
+            (enemy: Basic, count: 8, start: 8.5, interval: 0.55),
+        ]),
+        // 8: brute column wrapped in phase cover.
+        (groups: [
+            (enemy: Brute, count: 3, start: 0.0, interval: 1.8),
+            (enemy: Phase, count: 6, start: 1.0, interval: 0.9),
+            (enemy: Mote, count: 16, start: 4.0, interval: 0.12),
+            (enemy: Runner, count: 8, start: 7.0, interval: 0.4),
+        ]),
+        // 9: the long train — one unbroken stream of packs.
+        (groups: [
+            (enemy: Mote, count: 20, start: 0.0, interval: 0.16),
+            (enemy: Mote, count: 20, start: 3.6, interval: 0.16),
+            (enemy: Phase, count: 5, start: 6.0, interval: 1.0),
+            (enemy: Basic, count: 10, start: 9.0, interval: 0.5),
+        ]),
+        // 10: speed everywhere; the packs ride the runner wave.
+        (groups: [
+            (enemy: Runner, count: 14, start: 0.0, interval: 0.3),
+            (enemy: Mote, count: 18, start: 1.5, interval: 0.11),
+            (enemy: Mote, count: 18, start: 4.5, interval: 0.11),
+            (enemy: Phase, count: 6, start: 7.0, interval: 0.9),
+        ]),
+        // 11: heavy metal — brutes up front soaking while packs slip past.
+        (groups: [
+            (enemy: Brute, count: 4, start: 0.0, interval: 1.5),
+            (enemy: Mote, count: 20, start: 2.0, interval: 0.11),
+            (enemy: Phase, count: 6, start: 5.0, interval: 0.9),
+            (enemy: Mote, count: 20, start: 7.5, interval: 0.11),
+        ]),
+        // 12: the phase legion — half the wave blinks.
+        (groups: [
+            (enemy: Phase, count: 10, start: 0.0, interval: 0.7),
+            (enemy: Mote, count: 20, start: 2.5, interval: 0.11),
+            (enemy: Runner, count: 12, start: 5.5, interval: 0.3),
+            (enemy: Brute, count: 3, start: 8.5, interval: 1.6),
+        ]),
+        // 13: max shells from here (wave layering) — everything is tougher.
+        (groups: [
+            (enemy: Mote, count: 22, start: 0.0, interval: 0.10),
+            (enemy: Mote, count: 22, start: 3.0, interval: 0.10),
+            (enemy: Phase, count: 8, start: 6.0, interval: 0.8),
+            (enemy: Brute, count: 4, start: 9.0, interval: 1.4),
+        ]),
+        // 14: the last breath before the Flood.
+        (groups: [
+            (enemy: Brute, count: 5, start: 0.0, interval: 1.3),
+            (enemy: Phase, count: 8, start: 1.5, interval: 0.7),
+            (enemy: Mote, count: 24, start: 4.0, interval: 0.10),
+            (enemy: Runner, count: 14, start: 7.0, interval: 0.28),
+            (enemy: Mote, count: 24, start: 10.0, interval: 0.10),
+        ]),
+        // 15: THE FLOOD. No boss — the city itself empties into the spiral.
+        // Three accelerating surges: each mote river runs at a tighter
+        // interval than the last, with phase screens and brute anchors
+        // threaded through. Either the guns keep up, or the nexus drowns.
+        (groups: [
+            // Surge one: the river starts flowing.
+            (enemy: Mote, count: 30, start: 0.0, interval: 0.30),
+            (enemy: Phase, count: 6, start: 2.0, interval: 1.0),
+            (enemy: Brute, count: 3, start: 5.0, interval: 1.6),
+            // Surge two: faster.
+            (enemy: Mote, count: 36, start: 12.0, interval: 0.20),
+            (enemy: Runner, count: 12, start: 14.0, interval: 0.3),
+            (enemy: Phase, count: 8, start: 16.0, interval: 0.8),
+            (enemy: Brute, count: 4, start: 20.0, interval: 1.4),
+            // Surge three: the dam breaks.
+            (enemy: Mote, count: 48, start: 26.0, interval: 0.12),
+            (enemy: Phase, count: 10, start: 28.0, interval: 0.6),
+            (enemy: Runner, count: 16, start: 30.0, interval: 0.24),
+            (enemy: Brute, count: 5, start: 33.0, interval: 1.2),
+            (enemy: Mote, count: 40, start: 38.0, interval: 0.10),
+        ]),
+    ],
+)
