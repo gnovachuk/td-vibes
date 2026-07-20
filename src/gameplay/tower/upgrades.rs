@@ -25,6 +25,15 @@ pub struct Tower {
     pub retention: f32,
     /// Maximum arc distance between consecutive strikes (Tesla only).
     pub chain_radius: f32,
+    /// Wind-slow fraction applied to enemies in the cone (Frost only;
+    /// 1.0 stops them dead).
+    pub slow: f32,
+    /// Seconds the chill lingers after an enemy leaves the wind (Frost only).
+    pub chill_linger: f32,
+    /// Per-tick chance of a critical full freeze (Frost only).
+    pub freeze_chance: f32,
+    /// Full width of the wind cone in radians (Frost only).
+    pub cone: f32,
     /// Current level in each path, parallel to `spec().paths`.
     pub path_levels: [u32; PATH_COUNT],
     /// Set once any path passes `FREE_TIER`; caps the other paths at it.
@@ -62,6 +71,10 @@ impl Tower {
             jumps: spec.jumps,
             retention: spec.retention,
             chain_radius: spec.chain_radius,
+            slow: (spec.slow + skills.frost_slow_bonus(kind)).min(1.0),
+            chill_linger: spec.chill_linger,
+            freeze_chance: spec.freeze_chance + skills.frost_freeze_bonus(kind),
+            cone: spec.cone.to_radians(),
             path_levels: [0; PATH_COUNT],
             committed: None,
             targeting: Targeting::default(),
@@ -102,6 +115,10 @@ impl Tower {
         self.jumps += effect.jumps;
         self.retention = (self.retention + effect.retention).min(1.0);
         self.chain_radius += effect.chain_radius;
+        self.slow = (self.slow + effect.slow).min(1.0);
+        self.chill_linger += effect.chill_linger;
+        self.freeze_chance = (self.freeze_chance + effect.freeze_chance).min(0.95);
+        self.cone += effect.cone.to_radians();
         if effect.interval_mult != 1.0 {
             self.fire_interval *= effect.interval_mult;
             self.cooldown

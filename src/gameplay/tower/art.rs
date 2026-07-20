@@ -26,17 +26,22 @@ pub(super) fn base_size(kind: TowerKind) -> f32 {
         TowerKind::Sniper => 22.0,
         TowerKind::Harvester => 28.0,
         TowerKind::Tesla => 26.0,
+        TowerKind::Frost => 28.0,
     }
 }
 
 /// The (body, light, dark) trio a tower kind is painted with: slate teal for
-/// everything except the Tesla Coil, which wears dusty violet so lightning
-/// towers read at a glance.
+/// most, dusty violet for the Tesla Coil, and cold steel blue for the Frost
+/// Spire, so the special towers read at a glance.
 pub(super) fn body_colors(kind: TowerKind) -> (Color, Color, Color) {
-    if kind == TowerKind::Tesla {
-        (palette::tesla(), palette::tesla_light(), palette::tesla_dark())
-    } else {
-        (palette::tower(), palette::tower_light(), palette::tower_dark())
+    match kind {
+        TowerKind::Tesla => (palette::tesla(), palette::tesla_light(), palette::tesla_dark()),
+        TowerKind::Frost => (
+            palette::icetower(),
+            palette::icetower_light(),
+            palette::icetower_dark(),
+        ),
+        _ => (palette::tower(), palette::tower_light(), palette::tower_dark()),
     }
 }
 
@@ -60,10 +65,15 @@ pub(super) fn spawn_tower_art(
     tower: &Tower,
 ) {
     let kind = tower.kind;
-    // The Tesla is a round lightning coil, not a boxy turret, so it gets its
-    // own layered look instead of the shared square-footprint one.
+    // The Tesla is a round lightning coil and the Frost Spire an ice wizard,
+    // not boxy turrets, so each gets its own layered look instead of the
+    // shared square-footprint one.
     if kind == TowerKind::Tesla {
         spawn_tesla_tower(parent, circle, tower);
+        return;
+    }
+    if kind == TowerKind::Frost {
+        spawn_frost_tower(parent, circle, tower);
         return;
     }
     let total = tower.total_upgrades();
@@ -73,7 +83,7 @@ pub(super) fn spawn_tower_art(
         TowerKind::Basic => 26.0,
         TowerKind::Sniper => 28.0,
         TowerKind::Harvester => 25.0,
-        TowerKind::Tesla => 23.0,
+        TowerKind::Tesla | TowerKind::Frost => 23.0,
     };
 
     // The sniper's diamond is its identity: present from level 0. The basic
@@ -136,7 +146,206 @@ pub(super) fn spawn_tower_art(
             TowerKind::Basic => spawn_basic_turret(turret, circle, tower),
             TowerKind::Sniper => spawn_sniper_turret(turret, circle, tower),
             TowerKind::Harvester => spawn_harvester_head(turret, circle, tower),
+            // Tesla and Frost never reach here (they return above).
             TowerKind::Tesla => spawn_tesla_head(turret, circle, tower),
+            TowerKind::Frost => {}
+        });
+}
+
+/// The Frost Spire: an ice wizard on a snowdrift plinth — the most detailed
+/// tower silhouette in the game. The static body is the robed figure seen
+/// from above-and-behind: a snow ring on the round base, a tapering robe in
+/// the spire's steel blue with a pale trim and a belt, two shoulder pads,
+/// and a deep hood with a frost-pale face. The rotating turret is the staff
+/// arm: a wooden stave topped with a glowing ice crystal (drawn as a rotated
+/// square so it reads as a gem) that leads the wind cone.
+///
+/// Growth: shoulder crystals appear at 4+ total upgrades, orbiting ice
+/// shards at 9+, and a beaded snow ring at 16+. Committing shapes the
+/// wizard: chill grows the crystal and wraps it in a swirl (capstone: an
+/// aurora halo behind the hood); deep freeze crowns the hood with ice spikes
+/// (capstone: a third, taller spike); gale lengthens the stave and hangs a
+/// streamer from its tip (capstone: a second streamer).
+fn spawn_frost_tower(
+    parent: &mut ChildSpawnerCommands,
+    circle: &CircleTexture,
+    tower: &Tower,
+) {
+    let total = tower.total_upgrades();
+    let size = base_size(TowerKind::Frost);
+    let (body, light, dark) = body_colors(TowerKind::Frost);
+    let committed = tower.committed.filter(|_| tower.committed_level() > FREE_TIER);
+    let level = tower.committed_level();
+    let capstone = tower.capstone();
+
+    // --- Snowdrift plinth (on the round base sprite) ---
+    parent.spawn((
+        circle.sprite(palette::snow(), size * 0.46),
+        Transform::from_xyz(0.0, -1.0, 0.004),
+    ));
+    if total >= 16 {
+        // Beads of packed snow around the drift's rim.
+        let r = size * 0.46;
+        for k in 0..6 {
+            let angle = std::f32::consts::TAU * (k as f32 + 0.5) / 6.0;
+            let (sin, cos) = angle.sin_cos();
+            parent.spawn((
+                circle.sprite(palette::ice_light(), 1.6),
+                Transform::from_xyz(cos * r, -1.0 + sin * r * 0.6, 0.005),
+            ));
+        }
+    }
+
+    // --- The robe, hem to hood ---
+    // Hem: the widest, darkest sweep grounding the figure.
+    parent.spawn((
+        circle.sprite(dark, size * 0.36),
+        Transform::from_xyz(0.0, -4.5, 0.01),
+    ));
+    // Body of the robe.
+    parent.spawn((
+        circle.sprite(body, size * 0.30),
+        Transform::from_xyz(0.0, -1.5, 0.015),
+    ));
+    // Pale front panel of the robe.
+    parent.spawn((
+        Sprite::from_color(light, Vec2::new(4.5, 12.0)),
+        Transform::from_xyz(0.0, -3.0, 0.018),
+    ));
+    // Belt with an ice buckle.
+    parent.spawn((
+        Sprite::from_color(dark, Vec2::new(13.0, 2.4)),
+        Transform::from_xyz(0.0, -3.5, 0.02),
+    ));
+    parent.spawn((
+        Sprite::from_color(palette::ice_light(), Vec2::splat(2.6)),
+        Transform::from_xyz(0.0, -3.5, 0.022)
+            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+    ));
+    // Shoulder pads.
+    for x in [-5.5, 5.5] {
+        parent.spawn((
+            circle.sprite(dark, 3.4),
+            Transform::from_xyz(x, 2.5, 0.024),
+        ));
+    }
+    if total >= 4 {
+        // Shoulder crystals: small ice gems set into the pads.
+        for x in [-5.5, 5.5] {
+            parent.spawn((
+                Sprite::from_color(palette::ice(), Vec2::splat(2.4)),
+                Transform::from_xyz(x, 3.0, 0.026)
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+            ));
+        }
+    }
+
+    // --- The hood ---
+    if capstone == Some(0) {
+        // Absolute Zero: a pale aurora halo behind the hood.
+        parent.spawn((
+            circle.sprite(palette::ice().with_alpha(0.5), 8.5),
+            Transform::from_xyz(0.0, 5.0, 0.027),
+        ));
+    }
+    parent.spawn((
+        circle.sprite(dark, 5.2),
+        Transform::from_xyz(0.0, 5.0, 0.03),
+    ));
+    // The face inside the hood: frost-pale, lit from below by the crystal.
+    parent.spawn((
+        circle.sprite(palette::ice_light(), 3.0),
+        Transform::from_xyz(0.0, 4.4, 0.034),
+    ));
+    // Hood lip shadow over the brow.
+    parent.spawn((
+        Sprite::from_color(dark, Vec2::new(6.0, 2.2)),
+        Transform::from_xyz(0.0, 6.3, 0.036),
+    ));
+    if committed == Some(1) {
+        // Deep freeze: a crown of ice spikes on the hood, growing with level.
+        let spikes = if capstone == Some(1) { 3 } else { 2 };
+        let tall = 3.0 + (level as f32 - 5.0) * 0.35;
+        for i in 0..spikes {
+            let x = (i as f32 - (spikes - 1) as f32 / 2.0) * 3.4;
+            let h = if i == 1 { tall + 1.5 } else { tall };
+            parent.spawn((
+                Sprite::from_color(palette::ice(), Vec2::new(1.8, h)),
+                Transform::from_xyz(x, 8.0 + h / 2.0, 0.032),
+            ));
+        }
+    }
+
+    if total >= 9 {
+        // Loose ice shards drifting around the wizard.
+        for (x, y, s) in [(-10.5, 1.0, 2.2), (10.0, -2.5, 1.8), (-7.5, -8.0, 1.5)] {
+            parent.spawn((
+                Sprite::from_color(palette::ice(), Vec2::splat(s)),
+                Transform::from_xyz(x, y, 0.028)
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+            ));
+        }
+    }
+
+    // --- The staff arm (rotates to lead the wind cone) ---
+    parent
+        .spawn((Turret, Transform::from_xyz(0.0, 0.0, 0.1), Visibility::default()))
+        .with_children(|turret| {
+            // Gale lengthens the stave toward its capstone reach.
+            let stave = match committed {
+                Some(2) => 15.0 + (level as f32 - 5.0) * 1.0, // 16 -> 20
+                _ => 14.0,
+            };
+            // Gloved hand gripping the stave off the right shoulder.
+            turret.spawn((
+                circle.sprite(light, 2.2),
+                Transform::from_xyz(4.5, 3.5, 0.012),
+            ));
+            // The wooden stave, leaning forward from the hand.
+            turret.spawn((
+                Sprite::from_color(palette::trunk(), Vec2::new(2.0, stave)),
+                Transform::from_xyz(4.5, 3.5 + stave / 2.0, 0.01),
+            ));
+            // Chill swells the crystal; everyone else keeps the modest gem.
+            let gem = match committed {
+                Some(0) => 3.2 + (level as f32 - 5.0) * 0.35, // 3.6 -> 5.0
+                _ => 3.2,
+            };
+            let tip = 3.5 + stave;
+            if committed == Some(0) {
+                // A swirl of cold air wrapping the charged crystal.
+                turret.spawn((
+                    circle.sprite(palette::ice().with_alpha(0.45), gem + 2.6),
+                    Transform::from_xyz(4.5, tip, 0.014),
+                ));
+            }
+            // Crystal socket, then the gem itself as a rotated square.
+            turret.spawn((
+                circle.sprite(dark, gem + 1.2),
+                Transform::from_xyz(4.5, tip, 0.016),
+            ));
+            turret.spawn((
+                Sprite::from_color(palette::ice(), Vec2::splat(gem * 1.5)),
+                Transform::from_xyz(4.5, tip, 0.02)
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_4)),
+            ));
+            // The glint that makes the gem read as lit from within.
+            turret.spawn((
+                circle.sprite(palette::ice_light(), 1.4),
+                Transform::from_xyz(3.7, tip + 0.8, 0.024),
+            ));
+            if committed == Some(2) {
+                // Gale: streamers snapping from the stave tip in the wind.
+                let streamers = if capstone == Some(2) { 2 } else { 1 };
+                for i in 0..streamers {
+                    let y = tip - 2.0 - i as f32 * 3.0;
+                    turret.spawn((
+                        Sprite::from_color(palette::ice_light(), Vec2::new(6.5, 1.4)),
+                        Transform::from_xyz(8.5, y, 0.012)
+                            .with_rotation(Quat::from_rotation_z(-0.25)),
+                    ));
+                }
+            }
         });
 }
 

@@ -32,6 +32,8 @@ dark theme sits on a deep warm charcoal board with slightly lifted accents.
 | Tower light / dark tones | `#84AFA5` / `#587F76` | `#8FBBAF` / `#55847A` |
 | Tesla tower (violet body) | `#8B7BA5` | `#9587B3` |
 | Tesla light / dark tones | `#A192B9` / `#6F6188` | `#ACA0C6` / `#746794` |
+| Frost Spire (steel-blue ice tower) | `#6D93B8` | `#7BA6C9` |
+| Frost Spire light / dark tones | `#8FAECB` / `#54779A` | `#97BCD9` / `#5F87A8` |
 | Projectile | `#3F3D38` | `#D8D5CC` |
 | Enemy | `#C97B63` | `#D08468` |
 | Enemy light / dark tones | `#D9967E` / `#A96350` | `#E09F85` / `#9E5D4A` |

@@ -66,8 +66,12 @@ impl Plugin for RadialMenuPlugin {
 
 fn option_color(kind: TowerKind, money: u32, skills: &Skills) -> Color {
     if skills.tower_unlocked(kind) && money >= skills.tower_cost(kind) {
-        // The Tesla option previews the tower's own violet.
-        if kind == TowerKind::Tesla { palette::tesla() } else { palette::tower() }
+        // Tesla and Frost options preview their towers' own colors.
+        match kind {
+            TowerKind::Tesla => palette::tesla(),
+            TowerKind::Frost => palette::icetower(),
+            _ => palette::tower(),
+        }
     } else {
         palette::grid_line()
     }

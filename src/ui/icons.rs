@@ -25,15 +25,25 @@ pub enum Icon {
     RangeCapstone,
     /// Superconductor: the linked dots all at full size.
     ChainCapstone,
+    /// Chill: three wind lines streaming sideways.
+    Chill,
+    /// Absolute Zero: the wind lines all at full length.
+    ChillCapstone,
+    /// Freeze: a snowflake reduced to a center dot and four points.
+    Freeze,
+    /// Glacier's Grasp: the snowflake with a heavy core.
+    FreezeCapstone,
     /// Padlock, for paths capped by committing elsewhere.
     Lock,
 }
 
 /// The stat icon for a tower's upgrade path. Most kinds run damage / fire
-/// rate / range; the Tesla Coil runs damage / chains / fire rate.
+/// rate / range; the Tesla Coil runs damage / chains / fire rate; the Frost
+/// Spire runs chill / deep freeze / gale.
 pub fn path_icon(kind: TowerKind, index: usize) -> Icon {
     match kind {
         TowerKind::Tesla => [Icon::Damage, Icon::Chain, Icon::FireRate][index],
+        TowerKind::Frost => [Icon::Chill, Icon::Freeze, Icon::Range][index],
         _ => [Icon::Damage, Icon::FireRate, Icon::Range][index],
     }
 }
@@ -43,6 +53,7 @@ pub fn capstone_icon(kind: TowerKind, index: usize) -> Icon {
         TowerKind::Tesla => {
             [Icon::DamageCapstone, Icon::ChainCapstone, Icon::FireRateCapstone][index]
         }
+        TowerKind::Frost => [Icon::ChillCapstone, Icon::FreezeCapstone, Icon::RangeCapstone][index],
         _ => [Icon::DamageCapstone, Icon::FireRateCapstone, Icon::RangeCapstone][index],
     }
 }
@@ -189,6 +200,64 @@ pub fn spawn_icon(parent: &mut ChildSpawnerCommands, icon: Icon, fg: Color, bg: 
             slot.with_children(|s| {
                 s.spawn(ring(15.0)).with_children(|r| {
                     r.spawn(dot(5.0, fg));
+                });
+            });
+        }
+        Icon::Chill | Icon::ChillCapstone => {
+            // Wind: stacked gust lines. The capstone blows every line long.
+            let widths = if matches!(icon, Icon::ChillCapstone) {
+                [13.0, 13.0, 13.0]
+            } else {
+                [13.0, 8.0, 11.0]
+            };
+            slot.with_children(|s| {
+                s.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::FlexStart,
+                    row_gap: Val::Px(2.0),
+                    ..default()
+                })
+                .with_children(|lines| {
+                    for width in widths {
+                        lines.spawn((
+                            Node {
+                                width: Val::Px(width),
+                                height: Val::Px(2.5),
+                                border_radius: BorderRadius::MAX,
+                                ..default()
+                            },
+                            BackgroundColor(fg),
+                        ));
+                    }
+                });
+            });
+        }
+        Icon::Freeze | Icon::FreezeCapstone => {
+            // A minimal snowflake: center dot with four points. The capstone
+            // carries a heavier core.
+            let core = if matches!(icon, Icon::FreezeCapstone) { 7.0 } else { 5.0 };
+            slot.with_children(|s| {
+                s.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::Center,
+                    row_gap: Val::Px(1.5),
+                    ..default()
+                })
+                .with_children(|flake| {
+                    flake.spawn(dot(3.0, fg));
+                    flake
+                        .spawn(Node {
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            column_gap: Val::Px(1.5),
+                            ..default()
+                        })
+                        .with_children(|row| {
+                            row.spawn(dot(3.0, fg));
+                            row.spawn(dot(core, fg));
+                            row.spawn(dot(3.0, fg));
+                        });
+                    flake.spawn(dot(3.0, fg));
                 });
             });
         }

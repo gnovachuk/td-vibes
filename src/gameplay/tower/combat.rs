@@ -20,7 +20,7 @@ use super::upgrades::Tower;
 /// so aim stays stable. `to_goal` is remaining route distance to the nexus,
 /// `hp` the enemy's total remaining health, `to_tower` its distance from the
 /// firing tower.
-fn priority_key(mode: Targeting, to_goal: f32, hp: i32, to_tower: f32) -> (f32, f32) {
+pub(super) fn priority_key(mode: Targeting, to_goal: f32, hp: i32, to_tower: f32) -> (f32, f32) {
     let primary = match mode {
         Targeting::First => to_goal,
         Targeting::Last => -to_goal,
@@ -278,8 +278,12 @@ pub(super) fn aim_and_fire(
     let blend = 1.0 - (-TURRET_TURN_SPEED * time.delta_secs()).exp();
     for (mut tower, tower_transform, children) in &mut towers {
         // Harvesters don't shoot (`harvest` owns their cooldown); Tesla
-        // coils zap instead of firing projectiles (`zap` owns theirs).
-        if matches!(tower.kind, TowerKind::Harvester | TowerKind::Tesla) {
+        // coils zap instead of firing projectiles (`zap` owns theirs); the
+        // Frost Spire blows wind instead of shooting (`frost::blow_wind`).
+        if matches!(
+            tower.kind,
+            TowerKind::Harvester | TowerKind::Tesla | TowerKind::Frost
+        ) {
             continue;
         }
         tower.cooldown.tick(time.delta());

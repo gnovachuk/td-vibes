@@ -26,6 +26,8 @@ pub enum SoundKind {
     TowerFire = 0,
     /// The Tesla Coil's electric zap — its own voice, not the shared fire clip.
     TeslaZap,
+    /// The Frost Spire's critical hit: an enemy flash-freezing solid.
+    Freeze,
     ProjectileImpact,
     EnemyDeath,
     CoinPickup,
@@ -34,12 +36,13 @@ pub enum SoundKind {
     NexusHit,
 }
 
-const SOUND_KIND_COUNT: usize = 8;
+const SOUND_KIND_COUNT: usize = 9;
 
 impl SoundKind {
     const ALL: [SoundKind; SOUND_KIND_COUNT] = [
         SoundKind::TowerFire,
         SoundKind::TeslaZap,
+        SoundKind::Freeze,
         SoundKind::ProjectileImpact,
         SoundKind::EnemyDeath,
         SoundKind::CoinPickup,
@@ -52,6 +55,7 @@ impl SoundKind {
         match self {
             SoundKind::TowerFire => "sounds/tower_fire.wav",
             SoundKind::TeslaZap => "sounds/tesla_zap.wav",
+            SoundKind::Freeze => "sounds/freeze.wav",
             SoundKind::ProjectileImpact => "sounds/projectile_impact.wav",
             SoundKind::EnemyDeath => "sounds/enemy_death.wav",
             SoundKind::CoinPickup => "sounds/coin_pickup.wav",
@@ -70,6 +74,7 @@ impl SoundKind {
         match self {
             SoundKind::TowerFire => 0.06,
             SoundKind::TeslaZap => 0.06,
+            SoundKind::Freeze => 0.1,
             SoundKind::ProjectileImpact => 0.05,
             SoundKind::EnemyDeath => 0.08,
             SoundKind::CoinPickup => 0.04,
@@ -83,6 +88,7 @@ impl SoundKind {
         match self {
             SoundKind::TowerFire => Volume::Linear(0.35),
             SoundKind::TeslaZap => Volume::Linear(0.4),
+            SoundKind::Freeze => Volume::Linear(0.5),
             SoundKind::ProjectileImpact => Volume::Linear(0.4),
             SoundKind::EnemyDeath => Volume::Linear(0.45),
             SoundKind::CoinPickup => Volume::Linear(0.3),

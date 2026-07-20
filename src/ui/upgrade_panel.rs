@@ -209,6 +209,14 @@ fn spawn_upgrade_panel(commands: &mut Commands, tower: &Tower, money: u32, posit
             tower.retention * 100.0,
             tower.chain_radius
         )
+    } else if tower.kind == tower::TowerKind::Frost {
+        format!(
+            "SLOW {:.0}%   FREEZE {:.0}%\nRNG {:.0}   CONE {:.0}°",
+            tower.slow * 100.0,
+            tower.freeze_chance * 100.0,
+            tower.range,
+            tower.cone.to_degrees()
+        )
     } else {
         format!(
             "DMG {}{}   RATE {:.2}s   RNG {:.0}",
@@ -359,6 +367,21 @@ fn effect_hint(kind: tower::TowerKind, effect: &tower::UpgradeEffect) -> String 
     }
     if effect.chain_radius > 0.0 {
         parts.push(format!("+{:.0} jump range", effect.chain_radius));
+    }
+    if effect.slow > 0.0 {
+        parts.push(format!("+{:.0}% slow", effect.slow * 100.0));
+    }
+    if effect.chill_linger > 0.0 {
+        parts.push(format!("+{:.1}s chill linger", effect.chill_linger));
+    }
+    if effect.freeze_chance > 0.0 {
+        parts.push(format!(
+            "+{:.0}% freeze chance",
+            effect.freeze_chance * 100.0
+        ));
+    }
+    if effect.cone > 0.0 {
+        parts.push(format!("+{:.0}° cone", effect.cone));
     }
     if effect.double_shot {
         if kind == tower::TowerKind::Tesla {

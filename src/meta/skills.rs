@@ -167,6 +167,33 @@ impl Skills {
             })
             .product()
     }
+
+    /// Additive bonus to the Frost Spire's base wind slow. Zero for other
+    /// kinds so `Tower::new` can call it unconditionally.
+    pub fn frost_slow_bonus(&self, kind: TowerKind) -> f32 {
+        if kind != TowerKind::Frost {
+            return 0.0;
+        }
+        self.perks()
+            .filter_map(|perk| match perk {
+                Perk::FrostSlow(amount) => Some(amount),
+                _ => None,
+            })
+            .sum()
+    }
+
+    /// Additive bonus to the Frost Spire's base critical-freeze chance.
+    pub fn frost_freeze_bonus(&self, kind: TowerKind) -> f32 {
+        if kind != TowerKind::Frost {
+            return 0.0;
+        }
+        self.perks()
+            .filter_map(|perk| match perk {
+                Perk::FrostFreeze(amount) => Some(amount),
+                _ => None,
+            })
+            .sum()
+    }
 }
 
 /// Skill points granted by the most recent victory, shown on the victory

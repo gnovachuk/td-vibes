@@ -9,6 +9,7 @@ use crate::core::textures::CircleTexture;
 use crate::gameplay::coins;
 use crate::gameplay::level::Level;
 use crate::gameplay::nexus::Nexus;
+use crate::gameplay::tower::{Chilled, Frozen};
 use crate::gameplay::waves::WaveState;
 
 use super::art;
@@ -245,19 +246,32 @@ fn spawn_enemy_at(
         });
 }
 
+#[allow(clippy::type_complexity)]
 pub(super) fn follow_path(
     mut commands: Commands,
     time: Res<Time>,
     level: Res<Level>,
     wave: Res<WaveState>,
     mut shake: ResMut<CameraShake>,
-    mut enemies: Query<(Entity, &mut Enemy, &mut Transform)>,
+    mut enemies: Query<(
+        Entity,
+        &mut Enemy,
+        &mut Transform,
+        Option<&Chilled>,
+        Option<&Frozen>,
+    )>,
     mut nexus: Query<&mut Nexus>,
     mut sounds: MessageWriter<PlaySound>,
 ) {
     let speed_multiplier = wave.enemy_speed_multiplier();
-    for (entity, mut enemy, mut transform) in &mut enemies {
-        let mut budget = enemy.speed * speed_multiplier * time.delta_secs();
+    for (entity, mut enemy, mut transform, chilled, frozen) in &mut enemies {
+        // The Frost Spire's work: a critical freeze stops the enemy dead;
+        // otherwise its wind slows movement by the chill's fraction.
+        if frozen.is_some() {
+            continue;
+        }
+        let chill_mult = chilled.map_or(1.0, |chill| (1.0 - chill.slow).max(0.0));
+        let mut budget = enemy.speed * speed_multiplier * chill_mult * time.delta_secs();
         while budget > 0.0 {
             let Some(&target) = level.paths[enemy.path].get(enemy.next_waypoint) else {
                 if let Ok(mut nexus) = nexus.single_mut() {
@@ -406,10 +420,18 @@ const PHASE_GONE: f32 = 0.8;
 /// which projectile towers and in-flight shots both respect. Bevy queries
 /// hand out children too, so the fade covers every detail sprite — except
 /// the drop shadow, whose whole look lives in its low alpha.
+#[allow(clippy::type_complexity)]
 pub(super) fn phase_cycle(
     time: Res<Time>,
     mut enemies: Query<(Entity, &mut Enemy, &Children)>,
-    mut sprites: Query<&mut Sprite, Without<crate::gameplay::shadows::Shadow>>,
+    mut sprites: Query<
+        &mut Sprite,
+        (
+            Without<crate::gameplay::shadows::Shadow>,
+            // The frost coat runs its own alpha (see `tower::frost`).
+            Without<crate::gameplay::tower::FrostOverlay>,
+        ),
+    >,
 ) {
     for (entity, mut enemy, children) in &mut enemies {
         if enemy.kind != EnemyKind::Phase {

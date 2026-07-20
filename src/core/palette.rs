@@ -28,6 +28,12 @@ pub struct Palette {
     pub tesla: Color,
     pub tesla_light: Color,
     pub tesla_dark: Color,
+    /// The Frost Spire's body: cold steel blue — colder than the teal
+    /// towers, deeper than the frost enemies, so the ice wizard reads as
+    /// its own thing at a glance.
+    pub icetower: Color,
+    pub icetower_light: Color,
+    pub icetower_dark: Color,
     pub projectile: Color,
     pub enemy: Color,
     pub enemy_light: Color,
@@ -80,7 +86,7 @@ pub struct Palette {
 impl Palette {
     /// All roles in a fixed order, for pairing light against dark when
     /// remapping existing entities on a theme switch.
-    pub fn roles(&self) -> [Color; 43] {
+    pub fn roles(&self) -> [Color; 46] {
         [
             self.background,
             self.grid_line,
@@ -93,6 +99,9 @@ impl Palette {
             self.tesla,
             self.tesla_light,
             self.tesla_dark,
+            self.icetower,
+            self.icetower_light,
+            self.icetower_dark,
             self.projectile,
             self.enemy,
             self.enemy_light,
@@ -141,6 +150,9 @@ pub const LIGHT: Palette = Palette {
     tesla: Color::srgb(0.545, 0.482, 0.647),        // #8B7BA5
     tesla_light: Color::srgb(0.631, 0.573, 0.725),  // #A192B9
     tesla_dark: Color::srgb(0.435, 0.380, 0.533),   // #6F6188
+    icetower: Color::srgb(0.427, 0.576, 0.722),     // #6D93B8
+    icetower_light: Color::srgb(0.561, 0.682, 0.796), // #8FAECB
+    icetower_dark: Color::srgb(0.329, 0.467, 0.604), // #54779A
     projectile: Color::srgb(0.247, 0.239, 0.220),   // #3F3D38
     enemy: Color::srgb(0.788, 0.482, 0.388),        // #C97B63
     enemy_light: Color::srgb(0.851, 0.588, 0.494),  // #D9967E
@@ -190,6 +202,9 @@ pub const DARK: Palette = Palette {
     tesla: Color::srgb(0.584, 0.529, 0.702),        // #9587B3
     tesla_light: Color::srgb(0.675, 0.627, 0.776),  // #ACA0C6
     tesla_dark: Color::srgb(0.455, 0.404, 0.580),   // #746794
+    icetower: Color::srgb(0.482, 0.651, 0.788),     // #7BA6C9
+    icetower_light: Color::srgb(0.592, 0.737, 0.851), // #97BCD9
+    icetower_dark: Color::srgb(0.373, 0.529, 0.659), // #5F87A8
     projectile: Color::srgb(0.847, 0.835, 0.800),   // #D8D5CC
     enemy: Color::srgb(0.816, 0.518, 0.408),        // #D08468
     enemy_light: Color::srgb(0.878, 0.624, 0.522),  // #E09F85
@@ -242,6 +257,9 @@ pub const NEON: Palette = Palette {
     tesla: Color::srgb(0.608, 0.522, 0.769),        // #9B85C4
     tesla_light: Color::srgb(0.710, 0.639, 0.851),  // #B5A3D9
     tesla_dark: Color::srgb(0.478, 0.388, 0.624),   // #7A639F
+    icetower: Color::srgb(0.435, 0.659, 0.839),     // #6FA8D6
+    icetower_light: Color::srgb(0.561, 0.753, 0.902), // #8FC0E6
+    icetower_dark: Color::srgb(0.331, 0.518, 0.678), // #5484AD
     projectile: Color::srgb(0.886, 0.894, 0.925),   // #E2E4EC
     enemy: Color::srgb(0.851, 0.467, 0.420),        // #D9776B
     enemy_light: Color::srgb(0.910, 0.604, 0.545),  // #E89A8B
@@ -337,6 +355,9 @@ accessors!(
     tesla,
     tesla_light,
     tesla_dark,
+    icetower,
+    icetower_light,
+    icetower_dark,
     projectile,
     enemy,
     enemy_light,

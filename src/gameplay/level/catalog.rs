@@ -102,9 +102,6 @@ pub enum Scenery {
     /// Thin angled rain streaks drifting across the whole board, with faint
     /// ripple rings where drops land (see `scenery::rain`).
     NeonRain,
-    /// A faint scan ring that periodically sweeps out from the nexus across
-    /// the board (see `scenery::neonfx`).
-    ScanPulse,
     /// Rare, brief horizontal shimmer bands crossing the board — the city's
     /// holo-grid hiccuping (see `scenery::neonfx`).
     Glitch,
@@ -428,7 +425,6 @@ pub const LEVELS: &[LevelDef] = &[
                 magenta: false,
             },
             Scenery::NeonRain,
-            Scenery::ScanPulse,
             Scenery::Glitch,
         ],
         waves_path: "assets/levels/level5.ron",

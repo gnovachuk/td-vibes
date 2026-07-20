@@ -38,6 +38,10 @@ pub enum Perk {
     CannonDamage(i32),
     /// Strike cooldown multiplier (< 1.0 recharges faster).
     CannonCooldown(f32),
+    /// Additive bonus to the Frost Spire's base wind-slow fraction.
+    FrostSlow(f32),
+    /// Additive bonus to the Frost Spire's base critical-freeze chance.
+    FrostFreeze(f32),
 }
 
 pub struct SkillNode {
@@ -457,6 +461,78 @@ pub const CONSTELLATIONS: &[Constellation] = &[
                 "Tempest",
                 "The storm answers: +2 more base damage.",
                 4, -170.0, 140.0, &["tsl_dmg3"], Perk::TowerDamage(TowerKind::Tesla, 2),
+            ),
+        ],
+    },
+    Constellation {
+        name: "Frost Spire",
+        tagline: "The cold does the killing for you.",
+        nodes: &[
+            node(
+                "fst_unlock",
+                "Winter's Pact",
+                "Unlocks the Frost Spire, an ice wizard whose freezing gale slows enemies — and sometimes freezes them solid.",
+                3, 0.0, -240.0, &[], Perk::UnlockTower(TowerKind::Frost),
+            ),
+            node(
+                "fst_slow1",
+                "Bitter Wind",
+                "Frost Spires are built with +5% wind slow.",
+                1, -170.0, -160.0, &["fst_unlock"], Perk::FrostSlow(0.05),
+            ),
+            node(
+                "fst_rng1",
+                "Carrying Gale",
+                "Frost Spires start with +20 range.",
+                1, 170.0, -160.0, &["fst_unlock"], Perk::TowerRange(TowerKind::Frost, 20.0),
+            ),
+            node(
+                "fst_frz1",
+                "First Frost",
+                "Frost Spires start with +3% freeze chance.",
+                2, 0.0, -130.0, &["fst_unlock"], Perk::FrostFreeze(0.03),
+            ),
+            node(
+                "fst_slow2",
+                "Deep Chill",
+                "Another +5% wind slow.",
+                2, -270.0, -60.0, &["fst_slow1"], Perk::FrostSlow(0.05),
+            ),
+            node(
+                "fst_rng2",
+                "Polar Front",
+                "Another +25 base range.",
+                2, 270.0, -60.0, &["fst_rng1"], Perk::TowerRange(TowerKind::Frost, 25.0),
+            ),
+            node(
+                "fst_cost1",
+                "Hewn Ice",
+                "Frost Spires cost 15% less to build.",
+                2, 0.0, -20.0, &["fst_frz1"], Perk::TowerCost(TowerKind::Frost, 0.85),
+            ),
+            node(
+                "fst_slow3",
+                "Lasting Cold",
+                "Another +7% wind slow.",
+                3, -310.0, 50.0, &["fst_slow2"], Perk::FrostSlow(0.07),
+            ),
+            node(
+                "fst_frz2",
+                "Hoarfrost",
+                "Another +4% freeze chance.",
+                3, 0.0, 90.0, &["fst_cost1"], Perk::FrostFreeze(0.04),
+            ),
+            node(
+                "fst_rng3",
+                "Endless Winter",
+                "A further +30 base range.",
+                3, 310.0, 50.0, &["fst_rng2"], Perk::TowerRange(TowerKind::Frost, 30.0),
+            ),
+            node(
+                "fst_master",
+                "Heart of Winter",
+                "The wizard's true name: +5% freeze chance.",
+                4, -170.0, 140.0, &["fst_slow3"], Perk::FrostFreeze(0.05),
             ),
         ],
     },

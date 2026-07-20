@@ -15,6 +15,7 @@ mod art;
 mod bolt;
 mod catalog;
 mod combat;
+mod frost;
 mod upgrades;
 
 use bevy::prelude::*;
@@ -23,6 +24,7 @@ pub use art::rebuild_art;
 pub use catalog::{
     Targeting, TowerKind, UpgradeEffect, ALL_TOWER_KINDS, FREE_TIER, MAX_LEVEL, PATH_COUNT,
 };
+pub use frost::{Chilled, FrostOverlay, Frozen};
 pub use upgrades::{PathStatus, Tower};
 
 use crate::core::game_state::GameState;
@@ -34,6 +36,7 @@ pub struct TowerPlugin;
 
 impl Plugin for TowerPlugin {
     fn build(&self, app: &mut App) {
+        frost::register(app);
         app.add_systems(
             Update,
             (
@@ -57,8 +60,9 @@ pub fn spawn_tower(
 ) -> Entity {
     let tower = Tower::new(kind, cell, skills);
     let (body, ..) = art::body_colors(kind);
-    // The Tesla reads as a round coil footing; the rest keep the square base.
-    let base_sprite = if kind == TowerKind::Tesla {
+    // The Tesla reads as a round coil footing, the Frost Spire as a round
+    // snowdrift plinth; the rest keep the square base.
+    let base_sprite = if matches!(kind, TowerKind::Tesla | TowerKind::Frost) {
         circle.sprite(body, art::base_size(kind) / 2.0)
     } else {
         Sprite::from_color(body, Vec2::splat(art::base_size(kind)))

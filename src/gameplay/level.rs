@@ -109,7 +109,7 @@ pub(crate) fn occupied_cells(def: &LevelDef) -> HashSet<IVec2> {
                     }
                 }
             }
-            Scenery::Snowfall | Scenery::NeonRain | Scenery::ScanPulse | Scenery::Glitch => {}
+            Scenery::Snowfall | Scenery::NeonRain | Scenery::Glitch => {}
         }
     }
     cells

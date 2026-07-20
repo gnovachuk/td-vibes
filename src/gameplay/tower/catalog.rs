@@ -15,6 +15,10 @@ pub enum TowerKind {
     /// Chain lightning: the bolt arcs from the target to nearby enemies,
     /// losing power per jump (see `combat::zap`).
     Tesla,
+    /// The Frost Spire, an ice wizard: blows a constant cone of freezing
+    /// wind at its target. Enemies in the cone are slowed and can crit-freeze
+    /// solid for a moment (see `frost.rs`). Deals no damage.
+    Frost,
 }
 
 /// Every kind offered in the build picker. Kinds other than Basic appear
@@ -24,6 +28,7 @@ pub const ALL_TOWER_KINDS: &[TowerKind] = &[
     TowerKind::Sniper,
     TowerKind::Harvester,
     TowerKind::Tesla,
+    TowerKind::Frost,
 ];
 
 /// Which enemy a tower prefers when several are in range. "Goal" distance is
@@ -88,6 +93,17 @@ pub struct UpgradeEffect {
     /// consecutive strikes (Tesla only) — lets the chain reach enemies that
     /// are more spread out.
     pub chain_radius: f32,
+    /// Additive bonus to the wind's slow fraction (Frost only; 1.0 total =
+    /// enemies in the cone stop dead).
+    pub slow: f32,
+    /// Additive bonus to how long the chill lingers on an enemy after it
+    /// leaves the wind (Frost only, seconds).
+    pub chill_linger: f32,
+    /// Additive bonus to the per-tick chance of a critical full freeze
+    /// (Frost only).
+    pub freeze_chance: f32,
+    /// Additive bonus to the wind cone's full width (Frost only, degrees).
+    pub cone: f32,
 }
 
 pub const NO_EFFECT: UpgradeEffect = UpgradeEffect {
@@ -99,6 +115,10 @@ pub const NO_EFFECT: UpgradeEffect = UpgradeEffect {
     jumps: 0,
     retention: 0.0,
     chain_radius: 0.0,
+    slow: 0.0,
+    chill_linger: 0.0,
+    freeze_chance: 0.0,
+    cone: 0.0,
 };
 
 const fn dmg(damage: i32) -> UpgradeEffect {
@@ -125,6 +145,20 @@ const fn jump(jumps: u32) -> UpgradeEffect {
 
 const fn ret(retention: f32) -> UpgradeEffect {
     UpgradeEffect { retention, ..NO_EFFECT }
+}
+
+/// A chill step: deeper slow plus a longer linger after leaving the wind.
+const fn chill(slow: f32, chill_linger: f32) -> UpgradeEffect {
+    UpgradeEffect { slow, chill_linger, ..NO_EFFECT }
+}
+
+const fn freeze(freeze_chance: f32) -> UpgradeEffect {
+    UpgradeEffect { freeze_chance, ..NO_EFFECT }
+}
+
+/// A gale step: longer reach plus a wider wind cone.
+const fn gale(range: f32, cone: f32) -> UpgradeEffect {
+    UpgradeEffect { range, cone, ..NO_EFFECT }
 }
 
 pub struct LevelSpec {
@@ -163,8 +197,19 @@ pub struct TowerSpec {
     /// Base maximum arc distance between consecutive strikes (Tesla only; 0
     /// elsewhere). Grown by the chains path's reach nodes.
     pub chain_radius: f32,
-    /// Order: damage, fire rate, range (Tesla: damage, chains, fire rate).
-    /// At most `PATH_COUNT` entries; the Harvester only has two.
+    /// Base wind-slow fraction (Frost only; 0 elsewhere). 0.35 = enemies in
+    /// the cone move at 65% speed.
+    pub slow: f32,
+    /// Base seconds the chill lingers after an enemy leaves the wind
+    /// (Frost only).
+    pub chill_linger: f32,
+    /// Base per-tick chance of a critical full freeze (Frost only).
+    pub freeze_chance: f32,
+    /// Base full width of the wind cone in degrees (Frost only).
+    pub cone: f32,
+    /// Order: damage, fire rate, range (Tesla: damage, chains, fire rate;
+    /// Frost: chill, deep freeze, gale). At most `PATH_COUNT` entries; the
+    /// Harvester only has two.
     pub paths: &'static [PathSpec],
 }
 
@@ -185,6 +230,10 @@ const BASIC_TOWER: TowerSpec = TowerSpec {
     jumps: 0,
     retention: 0.0,
     chain_radius: 0.0,
+    slow: 0.0,
+    chill_linger: 0.0,
+    freeze_chance: 0.0,
+    cone: 0.0,
     paths: &[
         // Damage — capstone "Siege Shells".
         PathSpec {
@@ -263,6 +312,10 @@ const SNIPER_TOWER: TowerSpec = TowerSpec {
     jumps: 0,
     retention: 0.0,
     chain_radius: 0.0,
+    slow: 0.0,
+    chill_linger: 0.0,
+    freeze_chance: 0.0,
+    cone: 0.0,
     paths: &[
         // Damage — capstone "Deadeye".
         PathSpec {
@@ -334,6 +387,10 @@ const HARVESTER_TOWER: TowerSpec = TowerSpec {
     jumps: 0,
     retention: 0.0,
     chain_radius: 0.0,
+    slow: 0.0,
+    chill_linger: 0.0,
+    freeze_chance: 0.0,
+    cone: 0.0,
     paths: &[
         // Yield — capstone "Motherlode": +3 coins per drop.
         PathSpec {
@@ -385,6 +442,10 @@ const TESLA_TOWER: TowerSpec = TowerSpec {
     jumps: 2,
     retention: 0.6,
     chain_radius: 90.0,
+    slow: 0.0,
+    chill_linger: 0.0,
+    freeze_chance: 0.0,
+    cone: 0.0,
     paths: &[
         // Damage — capstone "Thunderhead": one enormous flat hit.
         PathSpec {
@@ -453,6 +514,81 @@ const TESLA_TOWER: TowerSpec = TowerSpec {
     ],
 };
 
+// Balance notes: the Frost Spire deals zero damage, so its whole value is
+// tempo — 35% slow in the cone buys every other tower extra shots per pass.
+// The chill path marches the slow toward a full stop (capstone: 100%, a wall
+// of wind); deep freeze turns it into a crit machine (rolls every 1.5s of
+// continuous wind, hard 5s refreeze immunity keeps it from chain-stunning);
+// gale trades depth for coverage. `damage`, `fire_interval`, and
+// `projectile_speed` are unused.
+const FROST_TOWER: TowerSpec = TowerSpec {
+    name: "Frost Spire",
+    description: "An ice wizard whose freezing gale slows everything it touches — and sometimes freezes an enemy solid.",
+    cost: 90,
+    damage: 0,
+    range: 130.0,
+    fire_interval: 1.0,
+    projectile_speed: 0.0,
+    pierce: false,
+    jumps: 0,
+    retention: 0.0,
+    chain_radius: 0.0,
+    slow: 0.35,
+    chill_linger: 0.8,
+    freeze_chance: 0.10,
+    cone: 34.0,
+    paths: &[
+        // Chill — deeper slow and a longer linger. Capstone "Absolute Zero":
+        // the wind reaches a 100% slow, stopping enemies dead while blown on.
+        PathSpec {
+            levels: [
+                lvl(15, chill(0.05, 0.1)),
+                lvl(25, chill(0.05, 0.1)),
+                lvl(35, chill(0.05, 0.15)),
+                lvl(50, chill(0.05, 0.15)),
+                lvl(65, chill(0.05, 0.2)),
+                lvl(80, chill(0.06, 0.2)),
+                lvl(95, chill(0.06, 0.25)),
+                lvl(115, chill(0.08, 0.25)),
+                lvl(135, chill(0.08, 0.3)),
+                lvl(165, chill(0.12, 0.5)),
+            ],
+        },
+        // Deep freeze — the critical-freeze chance climbs. Capstone
+        // "Glacier's Grasp": nearly every roll lands.
+        PathSpec {
+            levels: [
+                lvl(20, freeze(0.03)),
+                lvl(30, freeze(0.03)),
+                lvl(40, freeze(0.03)),
+                lvl(55, freeze(0.03)),
+                lvl(70, freeze(0.03)),
+                lvl(85, freeze(0.04)),
+                lvl(100, freeze(0.04)),
+                lvl(120, freeze(0.04)),
+                lvl(140, freeze(0.04)),
+                lvl(175, freeze(0.13)),
+            ],
+        },
+        // Gale — longer reach and a wider cone. Capstone "North Wind":
+        // a broad storm front.
+        PathSpec {
+            levels: [
+                lvl(12, gale(8.0, 3.0)),
+                lvl(18, gale(8.0, 3.0)),
+                lvl(25, gale(8.0, 3.0)),
+                lvl(32, gale(8.0, 3.0)),
+                lvl(40, gale(8.0, 3.0)),
+                lvl(50, gale(8.0, 3.0)),
+                lvl(60, gale(8.0, 3.0)),
+                lvl(72, gale(8.0, 3.0)),
+                lvl(85, gale(8.0, 3.0)),
+                lvl(105, gale(30.0, 12.0)),
+            ],
+        },
+    ],
+};
+
 impl TowerKind {
     pub fn spec(self) -> &'static TowerSpec {
         match self {
@@ -460,6 +596,7 @@ impl TowerKind {
             TowerKind::Sniper => &SNIPER_TOWER,
             TowerKind::Harvester => &HARVESTER_TOWER,
             TowerKind::Tesla => &TESLA_TOWER,
+            TowerKind::Frost => &FROST_TOWER,
         }
     }
 }
