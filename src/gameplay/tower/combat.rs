@@ -215,7 +215,7 @@ pub(super) fn zap(
                 LevelEntity,
             ));
         }
-        sounds.write(PlaySound(SoundKind::TowerFire));
+        sounds.write(PlaySound(SoundKind::TeslaZap));
     }
 }
 
@@ -318,10 +318,11 @@ pub(super) fn aim_and_fire(
 
         if tower.cooldown.just_finished() {
             let pierce = tower.kind.spec().pierce;
-            spawn_projectile(&mut commands, tower_pos, target, tower.damage, pierce);
+            let speed = tower.projectile_speed;
+            spawn_projectile(&mut commands, tower_pos, target, tower.damage, pierce, speed);
             if tower.double_shot {
                 let second = in_range.get(1).map(|&(entity, ..)| entity).unwrap_or(target);
-                spawn_projectile(&mut commands, tower_pos, second, tower.damage, pierce);
+                spawn_projectile(&mut commands, tower_pos, second, tower.damage, pierce, speed);
             }
             let aim_dir = dir.normalize_or(Vec2::Y);
             let muzzle = tower_pos + aim_dir * muzzle_distance(tower.kind);

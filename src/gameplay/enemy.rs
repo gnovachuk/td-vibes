@@ -8,6 +8,7 @@
 //! `EnemySpec` for it — waves and combat pick them up automatically.
 
 mod art;
+mod burst;
 mod catalog;
 mod systems;
 
@@ -22,6 +23,7 @@ pub struct EnemyPlugin;
 
 impl Plugin for EnemyPlugin {
     fn build(&self, app: &mut App) {
+        burst::register(app);
         app.add_systems(
             Update,
             (
@@ -31,7 +33,6 @@ impl Plugin for EnemyPlugin {
                 systems::shed_layer_rings,
                 systems::start_death,
                 systems::animate_death,
-                systems::animate_death_bits,
             )
                 .run_if(in_state(GameState::Playing)),
         );

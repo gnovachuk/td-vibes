@@ -9,7 +9,6 @@ use crate::core::game_state::GameState;
 use crate::core::palette;
 use crate::gameplay::enemy::Enemy;
 
-const PROJECTILE_SPEED: f32 = 400.0;
 const PROJECTILE_SIZE: f32 = 8.0;
 const HIT_RADIUS: f32 = 10.0;
 /// When a projectile's target dies mid-flight it re-acquires the nearest live
@@ -26,6 +25,8 @@ pub struct Projectile {
     damage: i32,
     /// Piercing shots ignore armor plates and pop shell layers whole.
     pierce: bool,
+    /// Travel speed in world units/sec (set by the firing tower; upgradeable).
+    speed: f32,
     /// Last travel direction, so a missed shot keeps flying straight.
     heading: Vec2,
     /// Set once the shot misses: counts down its fade-out.
@@ -38,12 +39,14 @@ pub fn spawn_projectile(
     target: Entity,
     damage: i32,
     pierce: bool,
+    speed: f32,
 ) {
     commands.spawn((
         Projectile {
             target: Some(target),
             damage,
             pierce,
+            speed,
             heading: Vec2::Y,
             fade: None,
         },
@@ -93,10 +96,9 @@ fn move_projectiles(
         .iter()
         .map(|(entity, enemy, t)| (entity, t.translation.truncate(), enemy.phased))
         .collect();
-    let step = PROJECTILE_SPEED * time.delta_secs();
-
     for (entity, mut projectile, mut sprite, mut transform) in &mut projectiles {
         let pos = transform.translation.truncate();
+        let step = projectile.speed * time.delta_secs();
 
         // Homing but the target is gone? Re-acquire the nearest enemy, or
         // convert into a coasting miss when none is close enough.

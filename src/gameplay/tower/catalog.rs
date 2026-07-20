@@ -73,6 +73,9 @@ pub struct UpgradeEffect {
     pub damage: i32,
     /// Fire interval multiplier (1.0 = unchanged, below 1.0 shoots faster).
     pub interval_mult: f32,
+    /// Additive bonus to projectile travel speed (world units/sec). The Basic
+    /// tower's fire-rate path uses it, so faster-firing shots also fly faster.
+    pub projectile_speed: f32,
     pub range: f32,
     /// Basic: two shells per volley. Tesla: two bolts per volley.
     pub double_shot: bool,
@@ -90,6 +93,7 @@ pub struct UpgradeEffect {
 pub const NO_EFFECT: UpgradeEffect = UpgradeEffect {
     damage: 0,
     interval_mult: 1.0,
+    projectile_speed: 0.0,
     range: 0.0,
     double_shot: false,
     jumps: 0,
@@ -103,6 +107,12 @@ const fn dmg(damage: i32) -> UpgradeEffect {
 
 const fn rate(interval_mult: f32) -> UpgradeEffect {
     UpgradeEffect { interval_mult, ..NO_EFFECT }
+}
+
+/// A fire-rate step that also quickens the shots themselves — the Basic
+/// tower's tempo path tightens interval *and* projectile speed together.
+const fn rate_speed(interval_mult: f32, projectile_speed: f32) -> UpgradeEffect {
+    UpgradeEffect { interval_mult, projectile_speed, ..NO_EFFECT }
 }
 
 const fn rng(range: f32) -> UpgradeEffect {
@@ -140,6 +150,9 @@ pub struct TowerSpec {
     pub damage: i32,
     pub range: f32,
     pub fire_interval: f32,
+    /// Base projectile travel speed (world units/sec), grown by upgrades.
+    /// Unused by the Harvester (no shots) and the Tesla (instant bolts).
+    pub projectile_speed: f32,
     /// Piercing shots ignore armor-plate mitigation and pop shell layers
     /// outright (see `enemy::Enemy::apply_damage`). The Sniper's specialty.
     pub pierce: bool,
@@ -167,6 +180,7 @@ const BASIC_TOWER: TowerSpec = TowerSpec {
     damage: 1,
     range: 150.0,
     fire_interval: 0.8,
+    projectile_speed: 400.0,
     pierce: false,
     jumps: 0,
     retention: 0.0,
@@ -187,23 +201,26 @@ const BASIC_TOWER: TowerSpec = TowerSpec {
                 lvl(165, dmg(3)),
             ],
         },
-        // Fire rate — capstone "Double Shot": two shells per volley.
+        // Fire rate — tighter interval *and* faster shells each step (so shots
+        // land before targets slip away). Capstone "Double Shot": two shells
+        // per volley, faster still.
         PathSpec {
             levels: [
-                lvl(15, rate(0.93)),
-                lvl(20, rate(0.93)),
-                lvl(30, rate(0.93)),
-                lvl(40, rate(0.93)),
-                lvl(55, rate(0.93)),
-                lvl(70, rate(0.9)),
-                lvl(85, rate(0.9)),
-                lvl(100, rate(0.88)),
-                lvl(120, rate(0.88)),
+                lvl(15, rate_speed(0.93, 20.0)),
+                lvl(20, rate_speed(0.93, 20.0)),
+                lvl(30, rate_speed(0.93, 25.0)),
+                lvl(40, rate_speed(0.93, 25.0)),
+                lvl(55, rate_speed(0.93, 30.0)),
+                lvl(70, rate_speed(0.9, 30.0)),
+                lvl(85, rate_speed(0.9, 35.0)),
+                lvl(100, rate_speed(0.88, 35.0)),
+                lvl(120, rate_speed(0.88, 40.0)),
                 lvl(
                     150,
                     UpgradeEffect {
                         double_shot: true,
                         interval_mult: 0.95,
+                        projectile_speed: 60.0,
                         ..NO_EFFECT
                     },
                 ),
@@ -241,6 +258,7 @@ const SNIPER_TOWER: TowerSpec = TowerSpec {
     damage: 5,
     range: 400.0,
     fire_interval: 3.0,
+    projectile_speed: 400.0,
     pierce: true,
     jumps: 0,
     retention: 0.0,
@@ -311,6 +329,7 @@ const HARVESTER_TOWER: TowerSpec = TowerSpec {
     damage: 0,
     range: 0.0,
     fire_interval: 5.0,
+    projectile_speed: 0.0,
     pierce: false,
     jumps: 0,
     retention: 0.0,
@@ -361,6 +380,7 @@ const TESLA_TOWER: TowerSpec = TowerSpec {
     damage: 3,
     range: 140.0,
     fire_interval: 1.6,
+    projectile_speed: 0.0,
     pierce: false,
     jumps: 2,
     retention: 0.6,

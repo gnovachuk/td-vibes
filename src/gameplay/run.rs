@@ -144,8 +144,14 @@ fn exit_run(
     let Some(&ExitRun(target)) = messages.read().last() else {
         return;
     };
+    // Some entities (e.g. the cannon `Blast`) are both `Transient` and
+    // `LevelEntity`, so dedupe before despawning or the overlap despawns them
+    // twice (a recursive despawn of an already-freed index warns loudly).
+    let mut seen = std::collections::HashSet::new();
     for entity in transient.iter().chain(level_entities.iter()) {
-        commands.entity(entity).despawn();
+        if seen.insert(entity) {
+            commands.entity(entity).despawn();
+        }
     }
     // Leaving a run always restores the player's chosen theme (only the
     // Neon District ever overrides it).

@@ -16,6 +16,8 @@ pub struct Tower {
     pub damage: i32,
     pub range: f32,
     pub fire_interval: f32,
+    /// Projectile travel speed (world units/sec); grown by the fire-rate path.
+    pub projectile_speed: f32,
     pub double_shot: bool,
     /// Chain jumps after the first hit (Tesla only).
     pub jumps: u32,
@@ -55,6 +57,7 @@ impl Tower {
             damage: spec.damage + skills.tower_damage_bonus(kind),
             range: spec.range + skills.tower_range_bonus(kind),
             fire_interval,
+            projectile_speed: spec.projectile_speed,
             double_shot: false,
             jumps: spec.jumps,
             retention: spec.retention,
@@ -94,6 +97,7 @@ impl Tower {
         }
         self.damage += effect.damage;
         self.range += effect.range;
+        self.projectile_speed += effect.projectile_speed;
         self.double_shot |= effect.double_shot;
         self.jumps += effect.jumps;
         self.retention = (self.retention + effect.retention).min(1.0);
