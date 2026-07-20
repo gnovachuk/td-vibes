@@ -255,10 +255,21 @@ pub(super) fn advance_chains(
 /// targeting mode, swing the turret toward it, and fire when the cooldown
 /// elapses. Double Shot towers also hit the next-best enemy (or the same
 /// target twice if it is alone).
+/// Roughly where a barrel mouth sits, out from the tower center along the aim —
+/// where the muzzle flash spawns. Exact per-upgrade barrel length varies; these
+/// read right for the common cases.
+fn muzzle_distance(kind: TowerKind) -> f32 {
+    match kind {
+        TowerKind::Sniper => 30.0,
+        _ => 20.0,
+    }
+}
+
 pub(super) fn aim_and_fire(
     mut commands: Commands,
     time: Res<Time>,
     level: Res<Level>,
+    circle: Res<CircleTexture>,
     mut sounds: MessageWriter<PlaySound>,
     mut towers: Query<(&mut Tower, &Transform, &Children), Without<Turret>>,
     mut turrets: Query<&mut Transform, With<Turret>>,
@@ -312,6 +323,9 @@ pub(super) fn aim_and_fire(
                 let second = in_range.get(1).map(|&(entity, ..)| entity).unwrap_or(target);
                 spawn_projectile(&mut commands, tower_pos, second, tower.damage, pierce);
             }
+            let aim_dir = dir.normalize_or(Vec2::Y);
+            let muzzle = tower_pos + aim_dir * muzzle_distance(tower.kind);
+            bolt::spawn_muzzle_flash(&mut commands, &circle, muzzle, aim_dir);
             sounds.write(PlaySound(SoundKind::TowerFire));
         }
     }

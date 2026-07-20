@@ -2,6 +2,8 @@ use bevy::prelude::*;
 use bevy::window::{MonitorSelection, WindowMode};
 
 mod core;
+#[cfg(feature = "dev")]
+mod dev;
 mod gameplay;
 mod meta;
 mod ui;
@@ -9,8 +11,8 @@ mod ui;
 use crate::core::palette;
 
 fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
                 title: "Tower Defense".into(),
                 resolution: (1280, 720).into(),
@@ -75,8 +77,12 @@ fn main() {
             ui::radial_menu::RadialMenuPlugin,
             ui::upgrade_panel::UpgradePanelPlugin,
         ))
-        .add_systems(Update, toggle_fullscreen)
-        .run();
+        .add_systems(Update, toggle_fullscreen);
+
+    #[cfg(feature = "dev")]
+    app.add_plugins(dev::DevToolsPlugin);
+
+    app.run();
 }
 
 /// F11 (or Cmd/Ctrl+F) toggles borderless fullscreen.

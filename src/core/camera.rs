@@ -17,7 +17,7 @@
 use bevy::camera::{Hdr, ScalingMode};
 use bevy::core_pipeline::tonemapping::DebandDither;
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
-use bevy::post_process::bloom::Bloom;
+use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
 use bevy::post_process::effect_stack::{ChromaticAberration, Vignette};
 use bevy::prelude::*;
 
@@ -44,7 +44,10 @@ pub struct CameraRig {
 
 impl Default for CameraRig {
     fn default() -> Self {
-        Self { pan: Vec2::ZERO, zoom: 1.0 }
+        Self {
+            pan: Vec2::ZERO,
+            zoom: 1.0,
+        }
     }
 }
 
@@ -59,10 +62,7 @@ impl Plugin for CameraPlugin {
             .add_systems(OnEnter(GameState::MainMenu), reset_view)
             .add_systems(OnEnter(GameState::LevelSelect), reset_view)
             .add_systems(OnEnter(GameState::Skills), reset_view)
-            .add_systems(
-                Update,
-                zoom_and_pan.run_if(in_state(GameState::Playing)),
-            );
+            .add_systems(Update, zoom_and_pan.run_if(in_state(GameState::Playing)));
     }
 }
 
@@ -80,21 +80,28 @@ fn spawn_camera(mut commands: Commands) {
         // lightning flashes) glow, everything else picks up a faint diffusion.
         Hdr,
         Bloom {
-            intensity: 0.4,
-            ..Bloom::NATURAL
+            intensity: 0.3,
+            prefilter: BloomPrefilter {
+                threshold: 1.0,
+                threshold_softness: 0.2,
+            },
+            composite_mode: BloomCompositeMode::Additive,
+            ..Bloom::OLD_SCHOOL
         },
         // Radial color fringing, zero at the center and strongest at the
         // screen edges (fraction of the window size).
         ChromaticAberration {
-            intensity: 0.009,
+            intensity: 0.005,
             ..default()
         },
         // A soft dark falloff toward the corners: cheap overhead "lighting"
         // that keeps focus on the board.
         Vignette {
-            intensity: 0.32,
-            radius: 0.95,
+            intensity: 0.79,
+            radius: 0.65,
             smoothness: 1.4,
+            roundness: 1.0,
+            edge_compensation: 1.0,
             ..default()
         },
         // Bloom's gradients band on flat fills without dithering.
@@ -113,19 +120,20 @@ fn fit(dims: IVec2) -> ScalingMode {
 /// Point the auto-fit at the current board. Idempotent, so re-entering
 /// `Playing` from pause or a restart doesn't disturb the player's zoom.
 fn fit_board(mut cameras: Query<&mut Projection, With<Camera2d>>) {
-    let Ok(mut projection) = cameras.single_mut() else { return };
+    let Ok(mut projection) = cameras.single_mut() else {
+        return;
+    };
     if let Projection::Orthographic(ortho) = &mut *projection {
         ortho.scaling_mode = fit(grid::dims());
     }
 }
 
-fn reset_view(
-    mut rig: ResMut<CameraRig>,
-    mut cameras: Query<&mut Projection, With<Camera2d>>,
-) {
+fn reset_view(mut rig: ResMut<CameraRig>, mut cameras: Query<&mut Projection, With<Camera2d>>) {
     *rig = CameraRig::default();
     grid::set_dims(grid::DEFAULT_GRID);
-    let Ok(mut projection) = cameras.single_mut() else { return };
+    let Ok(mut projection) = cameras.single_mut() else {
+        return;
+    };
     if let Projection::Orthographic(ortho) = &mut *projection {
         ortho.scaling_mode = fit(grid::DEFAULT_GRID);
         ortho.scale = 1.0;
@@ -170,7 +178,9 @@ fn zoom_and_pan(
     let limit = (grid::board_size() * (1.0 - rig.zoom) / 2.0).max(Vec2::ZERO);
     rig.pan = rig.pan.clamp(-limit, limit);
 
-    let Ok(mut projection) = cameras.single_mut() else { return };
+    let Ok(mut projection) = cameras.single_mut() else {
+        return;
+    };
     if let Projection::Orthographic(ortho) = &mut *projection {
         ortho.scale = rig.zoom;
     }

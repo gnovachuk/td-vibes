@@ -12,8 +12,19 @@ opt-level = 1
 opt-level = 3
 
 
+[features]
+# Development conveniences, on by default for `cargo run`: in-engine dev tools
+# (egui overlays) and Bevy `dynamic_linking`, which links Bevy as a shared lib
+# to slash iterative recompile times. Ship without any of it via
+# `cargo build --release --no-default-features`.
+default = ["dev"]
+dev = ["dep:bevy_egui", "bevy/dynamic_linking"]
+
 [dependencies]
 # Default audio is Vorbis/OGG only; enable WAV for assets/sounds/*.wav
 bevy = { version = "0.19.0", features = ["wav"] }
+# Immediate-mode GUI for dev tools only (see `src/dev.rs`); kept out of the
+# game's own `ui/` layer. 0.41 targets Bevy 0.19.
+bevy_egui = { version = "0.41", optional = true }
 ron = "0.12.2"
 serde = { version = "1.0.228", features = ["derive"] }

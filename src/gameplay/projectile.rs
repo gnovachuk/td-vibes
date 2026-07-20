@@ -5,9 +5,9 @@
 use bevy::prelude::*;
 
 use crate::core::audio::{PlaySound, SoundKind};
-use crate::gameplay::enemy::Enemy;
 use crate::core::game_state::GameState;
 use crate::core::palette;
+use crate::gameplay::enemy::Enemy;
 
 const PROJECTILE_SPEED: f32 = 400.0;
 const PROJECTILE_SIZE: f32 = 8.0;

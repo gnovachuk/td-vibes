@@ -7,7 +7,7 @@ use crate::core::camera_shake::CameraShake;
 use crate::core::palette;
 use crate::core::textures::CircleTexture;
 use crate::gameplay::coins;
-use crate::gameplay::level::Level;
+use crate::gameplay::level::{Level, LevelEntity, Rng};
 use crate::gameplay::nexus::Nexus;
 use crate::gameplay::waves::WaveState;
 
@@ -114,6 +114,24 @@ pub(super) struct HealthBarFill {
 /// Plays the death animation, then despawns.
 #[derive(Component)]
 pub struct Dying {
+    timer: Timer,
+}
+
+/// Above enemies (z 4) and projectiles (z 5), alongside the bolts.
+const DEATH_Z: f32 = 6.2;
+
+/// One flat piece of a death burst: either an expanding flash or a shard flung
+/// outward. Moves, decelerates, spins, scales, and fades over its life.
+#[derive(Component)]
+pub(super) struct DeathBit {
+    velocity: Vec2,
+    /// Per-second velocity damping (shards decelerate; flashes sit still).
+    drag: f32,
+    spin: f32,
+    /// Scale change across the life: positive expands (flashes), negative
+    /// shrinks (shards).
+    grow: f32,
+    start_alpha: f32,
     timer: Timer,
 }
 
@@ -357,22 +375,129 @@ pub(super) fn start_death(
             }
         }
         sounds.write(PlaySound(SoundKind::EnemyDeath));
+        let pos = transform.translation.truncate();
         coins::spawn_coin_burst(
             &mut commands,
             &circle,
-            transform.translation.truncate(),
+            pos,
             time.elapsed_secs(),
             enemy.kind.spec().coins,
         );
-        // Removing `Enemy` stops movement and targeting; the health bar
-        // children are despawned so only the fading body remains.
+        // The kill's visual: a bright, short-lived explosion of shards where
+        // the enemy fell (see `spawn_death_burst`).
+        let mut rng = Rng::new(entity.to_bits() ^ (time.elapsed_secs() * 1009.0) as u64);
+        spawn_death_burst(&mut commands, &circle, &mut rng, pos, enemy.kind);
+        // Removing `Enemy` stops movement and targeting; the body and its
+        // health-bar children vanish (the burst has taken over the visual),
+        // leaving an invisible `Dying` token so the wave isn't counted clear
+        // for a beat while the explosion plays.
         commands
             .entity(entity)
             .remove::<Enemy>()
-            .insert(Dying {
-                timer: Timer::from_seconds(DEATH_DURATION, TimerMode::Once),
-            })
+            .insert((
+                Dying {
+                    timer: Timer::from_seconds(DEATH_DURATION, TimerMode::Once),
+                },
+                Visibility::Hidden,
+            ))
             .despawn_related::<Children>();
+    }
+}
+
+/// A short-lived explosion where an enemy died: a white-hot core and a colored
+/// halo that expand and flare the bloom, plus a scatter of flat shards in the
+/// enemy's own family tones flung outward, spinning and shrinking as they fade.
+fn spawn_death_burst(
+    commands: &mut Commands,
+    circle: &CircleTexture,
+    rng: &mut Rng,
+    pos: Vec2,
+    kind: EnemyKind,
+) {
+    let (base, light, dark) = art::tones(kind);
+    let size = kind.spec().size;
+
+    // White-hot core: swells and fades in a blink.
+    commands.spawn((
+        DeathBit {
+            velocity: Vec2::ZERO,
+            drag: 0.0,
+            spin: 0.0,
+            grow: 1.6,
+            start_alpha: 1.0,
+            timer: Timer::from_seconds(0.13, TimerMode::Once),
+        },
+        LevelEntity,
+        circle.sprite(Color::from(LinearRgba::rgb(3.4, 3.2, 2.4)), size * 0.42),
+        Transform::from_translation(pos.extend(DEATH_Z + 0.02)),
+    ));
+    // Colored halo in the family light tone, boosted so it glows as it grows.
+    commands.spawn((
+        DeathBit {
+            velocity: Vec2::ZERO,
+            drag: 0.0,
+            spin: 0.0,
+            grow: 3.0,
+            start_alpha: 0.55,
+            timer: Timer::from_seconds(0.24, TimerMode::Once),
+        },
+        LevelEntity,
+        circle.sprite(Color::from(light.to_linear() * 2.0), size * 0.5),
+        Transform::from_translation(pos.extend(DEATH_Z + 0.01)),
+    ));
+
+    // Shards: flat bits flung outward. Every fourth is a bright gold-white
+    // spark (HDR, so the bloom catches it); the rest carry the enemy's family
+    // tones so the burst still reads as *that* enemy coming apart.
+    let gold = Color::from(LinearRgba::rgb(3.6, 3.0, 1.0));
+    for i in 0..9 {
+        let dir = Vec2::from_angle(rng.range(0.0, std::f32::consts::TAU));
+        let velocity = dir * rng.range(70.0, 195.0);
+        let bright = i % 4 == 0;
+        let s = rng.range(2.5, 5.5);
+        let sprite = if bright {
+            circle.sprite(gold, s * 0.6)
+        } else {
+            Sprite::from_color([base, light, dark][i % 3], Vec2::splat(s))
+        };
+        commands.spawn((
+            DeathBit {
+                velocity,
+                drag: rng.range(3.5, 6.0),
+                spin: rng.range(-14.0, 14.0),
+                grow: -0.85,
+                start_alpha: 0.95,
+                timer: Timer::from_seconds(rng.range(0.28, 0.46), TimerMode::Once),
+            },
+            LevelEntity,
+            sprite,
+            Transform::from_translation(pos.extend(DEATH_Z)),
+        ));
+    }
+}
+
+/// Drives every death-burst bit: fly out and decelerate, spin, scale, and fade,
+/// then despawn when spent.
+pub(super) fn animate_death_bits(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut bits: Query<(Entity, &mut DeathBit, &mut Transform, &mut Sprite)>,
+) {
+    let dt = time.delta_secs();
+    for (entity, mut bit, mut transform, mut sprite) in &mut bits {
+        if bit.timer.tick(time.delta()).is_finished() {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        let t = bit.timer.fraction();
+        let velocity = bit.velocity;
+        transform.translation.x += velocity.x * dt;
+        transform.translation.y += velocity.y * dt;
+        let damp = (1.0 - bit.drag * dt).max(0.0);
+        bit.velocity *= damp;
+        transform.rotate_z(bit.spin * dt);
+        transform.scale = Vec3::splat((1.0 + bit.grow * t).max(0.0));
+        sprite.color = sprite.color.with_alpha(bit.start_alpha * (1.0 - t));
     }
 }
 
@@ -413,22 +538,16 @@ pub(super) fn phase_cycle(
     }
 }
 
+/// The `Dying` token is invisible (the death burst carries the visual); it just
+/// holds a wave's "cleared" check off for a beat, then despawns.
 pub(super) fn animate_death(
     mut commands: Commands,
     time: Res<Time>,
-    mut dying: Query<(Entity, &mut Dying, &mut Transform, &mut Sprite)>,
+    mut dying: Query<(Entity, &mut Dying)>,
 ) {
-    for (entity, mut dying, mut transform, mut sprite) in &mut dying {
-        dying.timer.tick(time.delta());
-        if dying.timer.is_finished() {
+    for (entity, mut dying) in &mut dying {
+        if dying.timer.tick(time.delta()).is_finished() {
             commands.entity(entity).despawn();
-            continue;
         }
-        let t = dying.timer.fraction();
-        transform.scale = Vec3::splat(1.0 + 0.7 * t);
-        // Fade in place, keeping the body's own family tone (coral, frost,
-        // or orchid) instead of forcing every corpse coral.
-        let color = sprite.color;
-        sprite.color = color.with_alpha(1.0 - t);
     }
 }

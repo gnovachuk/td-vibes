@@ -21,10 +21,55 @@ const SEGMENT_LENGTH: f32 = 13.0;
 /// Above enemies (z 4) and projectiles (z 5), below the coin-strike blast.
 const BOLT_Z: f32 = 6.0;
 
+/// How long a muzzle flash lingers — a quick spark, snappier than a bolt.
+const MUZZLE_DURATION: f32 = 0.10;
+/// Above enemies and projectiles, alongside the bolts.
+const MUZZLE_Z: f32 = 6.0;
+
 /// One flat piece of a lightning flash (segment or spark); fades and dies.
+/// Also reused by the muzzle flash below — both just fade their alpha out.
 #[derive(Component)]
 pub struct BoltFlash {
     timer: Timer,
+}
+
+/// A big, bright-yellow burst at a firing tower's barrel mouth: a wide gold
+/// glow, a gold flare cone punching along the shot, and a white-hot core.
+/// Rendered well past 1.0 so the camera's bloom flares it, then fades in a snap
+/// via [`animate_bolts`]. Deliberately larger and gold — not white — so it
+/// never reads as one of the tower's own bullets. `at` is the muzzle position
+/// and `dir` the (unit) firing direction.
+pub fn spawn_muzzle_flash(commands: &mut Commands, circle: &CircleTexture, at: Vec2, dir: Vec2) {
+    // Saturated gold for the flare, white-hot for the core (both HDR).
+    let gold = Color::from(LinearRgba::rgb(4.2, 2.7, 0.5));
+    let white = Color::from(LinearRgba::rgb(4.0, 3.8, 3.0));
+    let angle = dir.y.atan2(dir.x);
+    let flash = || BoltFlash {
+        timer: Timer::from_seconds(MUZZLE_DURATION, TimerMode::Once),
+    };
+
+    // Wide gold glow blooming at the mouth.
+    commands.spawn((
+        flash(),
+        LevelEntity,
+        circle.sprite(gold, 10.0),
+        Transform::from_translation(at.extend(MUZZLE_Z)),
+    ));
+    // Gold flare cone driving forward along the shot.
+    commands.spawn((
+        flash(),
+        LevelEntity,
+        Sprite::from_color(gold, Vec2::new(28.0, 11.0)),
+        Transform::from_translation((at + dir * 10.0).extend(MUZZLE_Z + 0.01))
+            .with_rotation(Quat::from_rotation_z(angle)),
+    ));
+    // White-hot core at the mouth.
+    commands.spawn((
+        flash(),
+        LevelEntity,
+        circle.sprite(white, 5.5),
+        Transform::from_translation(at.extend(MUZZLE_Z + 0.02)),
+    ));
 }
 
 fn flash() -> BoltFlash {

@@ -31,6 +31,7 @@ impl Plugin for EnemyPlugin {
                 systems::shed_layer_rings,
                 systems::start_death,
                 systems::animate_death,
+                systems::animate_death_bits,
             )
                 .run_if(in_state(GameState::Playing)),
         );
