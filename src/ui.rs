@@ -5,6 +5,7 @@
 //! simulation directly; actions that change a run go through the command
 //! messages in `crate::gameplay::run`.
 
+pub mod cursor;
 pub mod hud;
 pub mod icons;
 pub mod radial_menu;

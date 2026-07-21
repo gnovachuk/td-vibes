@@ -3,8 +3,55 @@
 //! upgrade panel's path rows.
 
 use bevy::prelude::*;
+use bevy::ui::UiTransform;
 
 use crate::gameplay::tower::TowerKind;
+
+// The money gem, drawn in flat UI nodes so it matches the world coins in
+// `gameplay::coins`. UI is composited after bloom, so these are plain bright
+// golds (no HDR): a rim, the gold face, and a light cut facet.
+const GEM_RIM: Color = Color::srgb(1.0, 0.87, 0.46);
+const GEM_GOLD: Color = Color::srgb(0.93, 0.74, 0.31);
+const GEM_DARK: Color = Color::srgb(0.66, 0.49, 0.21);
+const GEM_FACET: Color = Color::srgb(1.0, 0.95, 0.75);
+
+/// The money gem: a gold diamond with a bright rim and a lighter top facet,
+/// `px` tall point-to-point. Shared by the top-left counter and anywhere else
+/// money is shown.
+pub fn spawn_gem(parent: &mut ChildSpawnerCommands, px: f32) {
+    // A square rotated 45° reads as a diamond; its diagonal (the gem's height)
+    // is `side * sqrt(2)`, so back the side out of the requested height.
+    let rim = px / std::f32::consts::SQRT_2;
+    let diamond = |slot: &mut ChildSpawnerCommands, size: f32, color: Color, lift: f32| {
+        slot.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                width: Val::Px(size),
+                height: Val::Px(size),
+                left: Val::Px((px - size) / 2.0),
+                top: Val::Px((px - size) / 2.0 - lift),
+                border_radius: BorderRadius::all(Val::Px(size * 0.2)),
+                ..default()
+            },
+            BackgroundColor(color),
+            UiTransform::from_rotation(Rot2::degrees(45.0)),
+        ));
+    };
+    parent
+        .spawn(Node {
+            width: Val::Px(px),
+            height: Val::Px(px),
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .with_children(|slot| {
+            diamond(slot, rim, GEM_RIM, 0.0);
+            diamond(slot, rim - 2.4, GEM_GOLD, 0.0);
+            // Shaded pavilion below, lit crown and glint above — a cut gem.
+            diamond(slot, (rim - 2.4) * 0.6, GEM_DARK, -(rim - 2.4) * 0.24);
+            diamond(slot, (rim - 2.4) * 0.5, GEM_FACET, (rim - 2.4) * 0.24);
+        });
+}
 
 /// The icon vocabulary of the upgrade panel.
 #[derive(Clone, Copy)]

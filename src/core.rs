@@ -7,6 +7,7 @@ pub mod camera;
 pub mod camera_shake;
 pub mod cursor;
 pub mod curve;
+pub mod fonts;
 pub mod game_state;
 pub mod grid;
 pub mod palette;

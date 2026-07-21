@@ -25,6 +25,7 @@ fn main() {
     // Engine-side infrastructure and meta progression.
     .add_plugins((
         core::textures::TexturesPlugin,
+        core::fonts::FontsPlugin,
         core::audio::AudioPlugin,
         core::camera::CameraPlugin,
         core::camera_shake::CameraShakePlugin,
@@ -67,6 +68,7 @@ fn main() {
     // UI: screens, HUD, and in-world menus.
     .add_plugins((
         ui::widgets::WidgetsPlugin,
+        ui::cursor::CursorVisualPlugin,
         ui::hud::HudPlugin,
         ui::screens::main_menu::MainMenuPlugin,
         ui::screens::save_select::SaveSelectPlugin,
